@@ -97,22 +97,31 @@ export function FaceScanner({
     const video = videoRef.current
 
     void (async () => {
-      const [modelResult] = await Promise.allSettled([
+      const [modelResult, cameraResult] = await Promise.allSettled([
         ensureModels(),
         video
-          ? openCamera(video).then((s) => {
-              if (disposed) {
-                s.getTracks().forEach((t) => t.stop())
-                return
-              }
-              streamRef.current = s
-              setCam('live')
-            })
-          : Promise.resolve(),
+          ? openCamera(video)
+          : Promise.reject(new Error('no video element')),
       ])
-      if (disposed) return
+      if (disposed) {
+        // Page went away while the prompt was open — release the stream.
+        if (cameraResult.status === 'fulfilled') {
+          cameraResult.value.getTracks().forEach((t) => t.stop())
+        }
+        return
+      }
       if (modelResult.status === 'rejected') setEngine('error')
       else setEngine('ready')
+
+      // Camera failures must surface as a friendly state — never leave the
+      // student staring at "Starting the camera…" forever.
+      if (cameraResult.status === 'fulfilled') {
+        streamRef.current = cameraResult.value
+        setCam('live')
+      } else {
+        const code = (cameraResult.reason as { code?: CameraErrorCode } | undefined)?.code
+        setCam(code ?? 'unknown')
+      }
     })().catch(() => {
       if (!disposed) setCam((c) => (c === 'starting' ? 'unknown' : c))
     })

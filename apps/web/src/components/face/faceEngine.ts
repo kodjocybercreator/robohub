@@ -80,11 +80,32 @@ export async function openCamera(video: HTMLVideoElement): Promise<MediaStream> 
 
   let stream: MediaStream
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    // A permission prompt that is never answered must not strand the student
+    // on "Starting the camera…" — time out into a retryable state.
+    let timedOut = false
+    const request = navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     })
+    // If the timeout wins, release the stream if it arrives afterwards.
+    request.then(
+      (s) => {
+        if (timedOut) s.getTracks().forEach((t) => t.stop())
+      },
+      () => undefined,
+    )
+    stream = await Promise.race([
+      request,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => {
+          timedOut = true
+          reject(new CameraError('unknown', 'The camera took too long to start.'))
+        }, 20_000),
+      ),
+    ])
   } catch (err) {
+    // Our own timeout (or any already-mapped failure) keeps its message.
+    if (err instanceof CameraError) throw err
     const name = err instanceof DOMException ? err.name : ''
     if (name === 'NotAllowedError' || name === 'SecurityError') {
       throw new CameraError('denied', 'Camera permission was denied.')

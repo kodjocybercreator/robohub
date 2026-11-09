@@ -18,6 +18,24 @@ function overlappingSession(draft: Database, sectionId: string): AttendanceSessi
 }
 
 /**
+ * Ownership check for lecturer-scoped actions.
+ *
+ * The signed-in actor carries the *user* id (`usr_…`) while sections and
+ * sessions reference the *lecturer* profile id (`lec_…`), so we resolve
+ * through the lecturer record before comparing. Admins and super admins
+ * are never restricted to one lecturer's classes.
+ */
+function ownsSession(
+  draft: Database,
+  lecturerId: string,
+  actor: Actor,
+): boolean {
+  if (actor.role !== 'lecturer') return true
+  if (lecturerId === actor.id) return true
+  return draft.lecturers.some((l) => l.id === lecturerId && l.userId === actor.id)
+}
+
+/**
  * Create an attendance session after validating every pre-condition.
  *
  * The backend must repeat these checks server-side — client validation is
@@ -30,7 +48,7 @@ export function startSession(
 ): AttendanceSession {
   const section = draft.sections.find((s) => s.id === input.courseSectionId)
   if (!section) throw new ServiceError('Class not found.')
-  if (section.lecturerId !== actor.id && actor.role === 'lecturer') {
+  if (!ownsSession(draft, section.lecturerId, actor)) {
     throw new ServiceError('You are not authorised for this class.')
   }
 
@@ -110,8 +128,8 @@ function requireSession(draft: Database, sessionId: string): AttendanceSession {
   return session
 }
 
-function assertOwner(session: AttendanceSession, actor: Actor): void {
-  if (actor.role === 'lecturer' && session.lecturerId !== actor.id) {
+function assertOwner(draft: Database, session: AttendanceSession, actor: Actor): void {
+  if (!ownsSession(draft, session.lecturerId, actor)) {
     throw new ServiceError('You do not control this session.')
   }
 }
@@ -123,7 +141,7 @@ export function setSessionStatus(
   actor: Actor,
 ): AttendanceSession {
   const session = requireSession(draft, sessionId)
-  assertOwner(session, actor)
+  assertOwner(draft, session, actor)
 
   if (session.status === 'ended') {
     throw new ServiceError('This session has already ended.')
@@ -165,7 +183,7 @@ export function extendSession(
   actor: Actor,
 ): AttendanceSession {
   const session = requireSession(draft, sessionId)
-  assertOwner(session, actor)
+  assertOwner(draft, session, actor)
 
   if (session.status !== 'active' && session.status !== 'paused') {
     throw new ServiceError('Only a live session can be extended.')
@@ -195,7 +213,7 @@ export function extendSession(
  */
 export function rotateQrToken(draft: Database, sessionId: string, actor: Actor): AttendanceSession {
   const session = requireSession(draft, sessionId)
-  assertOwner(session, actor)
+  assertOwner(draft, session, actor)
 
   if (session.status === 'ended') throw new ServiceError('This session has ended.')
 

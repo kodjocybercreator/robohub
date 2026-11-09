@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { buildSeed } from './seed'
-import { clearDatabase, loadDatabase, saveDatabase, type Database } from './db'
+import { STORAGE_KEY, clearDatabase, loadDatabase, saveDatabase, type Database } from './db'
 
 interface StoreValue {
   db: Database
@@ -40,6 +40,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
+  }, [])
+
+  /*
+   * Cross-tab synchronisation.
+   *
+   * Two tabs on this origin (a lecturer approving an assisted check, the
+   * student waiting on it) each keep their own in-memory copy of the store.
+   * When another tab persists a change the browser fires a `storage` event
+   * here — and never in the tab that wrote — so reloading from storage can
+   * never loop back on itself. Re-reading re-renders every subscriber: the
+   * student's "Waiting for your lecturer" screen advances the moment the
+   * lecturer approves, and the live table picks up new check-ins without a
+   * manual reload.
+   *
+   * Known limit of this front-end-only build: writes that are in flight
+   * while an event lands can briefly race. A real backend replaces this with
+   * server push (see docs/BACKEND-DEFERRAL.md).
+   */
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea && event.storageArea !== window.localStorage) return
+      // `key === null` means storage.clear(); treat both as "store changed".
+      if (event.key !== null && event.key !== STORAGE_KEY) return
+      const next = loadDatabase()
+      // Cleared by a write still in flight — keep the current view.
+      if (!next) return
+      dbRef.current = next
+      setDb(next)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   const update = useCallback(<T,>(recipe: (draft: Database) => T): T => {
