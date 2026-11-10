@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -346,9 +345,14 @@ export default function Biometrics() {
           obfuscated template while the backend is deferred. Production must store templates
           KMS-encrypted server-side, re-validate every decision on the server, and complete a
           Ghana Data Protection Act assessment before deployment.{' '}
-          <Link to="/docs" className="font-semibold underline">
+          <a
+            href="/docs/BIOMETRICS.md"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold underline"
+          >
             See docs/BIOMETRICS.md
-          </Link>
+          </a>
           .
         </p>
       </div>

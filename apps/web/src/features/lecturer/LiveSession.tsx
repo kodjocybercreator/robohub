@@ -659,7 +659,11 @@ export default function LiveSession() {
                 variant="outline"
                 onClick={simulateCheckIn}
                 disabled={rows.every((r) => r.hasRecord)}
-                title="Demo tooling: writes a real attendance record through the same verification path"
+                title={
+                  rows.every((r) => r.hasRecord)
+                    ? 'Everyone in this session already has an attendance record'
+                    : 'Demo tooling: writes a real attendance record through the same verification path'
+                }
                 icon={<UserCheck className="size-4" />}
               >
                 Simulate check-in

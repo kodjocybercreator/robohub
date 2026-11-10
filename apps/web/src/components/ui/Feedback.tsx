@@ -1,5 +1,5 @@
 import { animate, motion, useInView, useReducedMotion } from 'framer-motion'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -44,19 +44,26 @@ const toneMap = {
 }
 
 /**
- * Summary card whose number counts up on first view.
- * Reduced-motion users get the final value immediately.
+ * Summary card whose number counts up when it first scrolls into view.
+ *
+ * The rendered text always carries the real value: a card that is skipped
+ * past (or never reached) must never sit on its placeholder. The count-up
+ * resets to zero in a layout effect — before paint — so viewers never see
+ * the final number flash first. Reduced-motion users get no animation.
  */
 export function StatCard({ label, value, suffix = '', prefix = '', icon, hint, tone = 'default' }: StatCardProps) {
   const ref = useRef<HTMLDivElement>(null)
   const inView = useInView(ref, { once: true, margin: '-40px' })
   const reduce = useReducedMotion()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!inView) return
     if (reduce) return
     const node = ref.current?.querySelector<HTMLElement>('[data-count]')
     if (!node) return
+    // Reset before the browser paints so the count-up starts from zero
+    // without a single frame showing the finished number.
+    node.textContent = `${prefix}0${suffix}`
     const controls = animate(0, value, {
       duration: 1,
       ease: [0.22, 1, 0.36, 1],
@@ -84,7 +91,7 @@ export function StatCard({ label, value, suffix = '', prefix = '', icon, hint, t
         data-count
         className="mt-3 font-display text-3xl font-extrabold tracking-tight text-ink tabular"
       >
-        {reduce ? `${prefix}${value.toLocaleString()}${suffix}` : `${prefix}0${suffix}`}
+        {`${prefix}${value.toLocaleString()}${suffix}`}
       </p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </motion.div>

@@ -263,6 +263,7 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
                           update((d) => markAllRead(d, session.userId, session.role))
                         }}
                         disabled={unread === 0}
+                        title={unread === 0 ? 'No unread notifications' : 'Mark every notification as read'}
                         className="text-xs font-semibold text-brand transition-colors hover:text-brand-deep disabled:opacity-40"
                       >
                         Mark all read
