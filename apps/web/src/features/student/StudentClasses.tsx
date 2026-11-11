@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   CalendarDays,
@@ -99,9 +98,9 @@ export default function StudentClasses() {
                     Clear search
                   </Button>
                 ) : (
-                  <Link to="/student/join">
-                    <Button icon={<UserPlus className="size-4" />}>Join a class</Button>
-                  </Link>
+                  <Button to="/student/join" icon={<UserPlus className="size-4" />}>
+                    Join a class
+                  </Button>
                 )
               }
             />
@@ -166,11 +165,16 @@ export default function StudentClasses() {
                   </div>
 
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Link to="/student/history" className="flex-1">
-                      <Button variant="outline" size="sm" block icon={<QrCode className="size-4" />}>
-                        History
-                      </Button>
-                    </Link>
+                    <Button
+                      to="/student/history"
+                      className="flex-1"
+                      variant="outline"
+                      size="sm"
+                      block
+                      icon={<QrCode className="size-4" />}
+                    >
+                      History
+                    </Button>
                     {c.enrolment.status === 'enrolled' && (
                       <Button
                         variant="ghost"

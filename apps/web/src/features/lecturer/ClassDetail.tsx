@@ -93,11 +93,7 @@ export default function ClassDetail() {
         icon={<Users className="size-7" />}
         title="Class not found"
         description="This class may have been archived, or it belongs to another lecturer."
-        action={
-          <Link to="/lecturer/classes">
-            <Button variant="outline">Back to my classes</Button>
-          </Link>
-        }
+        action={<Button to="/lecturer/classes" variant="outline">Back to my classes</Button>}
       />
     )
   }
@@ -351,16 +347,12 @@ export default function ClassDetail() {
               Edit class
             </Button>
           )}
-          <Link to="/lecturer/start">
-            <Button variant="outline" icon={<ExternalLink className="size-4" />}>
-              Start attendance
-            </Button>
-          </Link>
-          <Link to="/lecturer/enrolments">
-            <Button variant="ghost" icon={<Users className="size-4" />}>
-              Enrolment
-            </Button>
-          </Link>
+          <Button to="/lecturer/start" variant="outline" icon={<ExternalLink className="size-4" />}>
+            Start attendance
+          </Button>
+          <Button to="/lecturer/enrolments" variant="ghost" icon={<Users className="size-4" />}>
+            Enrolment
+          </Button>
         </div>
       </div>
 
@@ -445,9 +437,9 @@ export default function ClassDetail() {
                 title="No sessions yet"
                 description="Start an attendance session and it will appear here with live counts."
                 action={
-                  <Link to="/lecturer/start">
-                    <Button icon={<ExternalLink className="size-4" />}>Start attendance</Button>
-                  </Link>
+                  <Button to="/lecturer/start" icon={<ExternalLink className="size-4" />}>
+                    Start attendance
+                  </Button>
                 }
               />
             }

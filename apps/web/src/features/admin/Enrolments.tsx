@@ -600,11 +600,16 @@ export default function Enrolments() {
                       </Button>
                     </>
                   )}
-                  <Link to={`/enrol/${row.invitation.token}`} target="_blank">
-                    <Button size="sm" variant="ghost" icon={<ExternalLink className="size-4" />}>
-                      Preview
-                    </Button>
-                  </Link>
+                  <Button
+                    to={`/enrol/${row.invitation.token}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    size="sm"
+                    variant="ghost"
+                    icon={<ExternalLink className="size-4" />}
+                  >
+                    Preview
+                  </Button>
                 </div>
               </Card>
             ))}

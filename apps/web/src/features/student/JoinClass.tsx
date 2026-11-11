@@ -236,16 +236,17 @@ export default function JoinClass() {
                       : `Your enrolment status for this class is ${alreadyIn.status}.`}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link to="/student/classes">
-                      <Button size="sm" variant="outline">
-                        Open my classes
-                      </Button>
-                    </Link>
-                    <Link to="/student/history">
-                      <Button size="sm" variant="ghost" icon={<QrCode className="size-4" />}>
-                        Attendance history
-                      </Button>
-                    </Link>
+                    <Button to="/student/classes" size="sm" variant="outline">
+                      Open my classes
+                    </Button>
+                    <Button
+                      to="/student/history"
+                      size="sm"
+                      variant="ghost"
+                      icon={<QrCode className="size-4" />}
+                    >
+                      Attendance history
+                    </Button>
                   </div>
                 </div>
               ) : (
@@ -278,14 +279,16 @@ export default function JoinClass() {
               description="Check that you copied the whole address, or ask your lecturer to share the link again."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Link to="/support">
-                    <Button variant="outline" icon={<ClipboardList className="size-4" />}>
-                      Help centre
-                    </Button>
-                  </Link>
-                  <Link to="/student/classes">
-                    <Button variant="ghost">View my classes</Button>
-                  </Link>
+                  <Button
+                    to="/support"
+                    variant="outline"
+                    icon={<ClipboardList className="size-4" />}
+                  >
+                    Help centre
+                  </Button>
+                  <Button to="/student/classes" variant="ghost">
+                    View my classes
+                  </Button>
                 </div>
               }
             />

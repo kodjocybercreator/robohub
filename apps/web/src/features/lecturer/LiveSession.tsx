@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   CheckCircle2,
@@ -412,11 +412,7 @@ export default function LiveSession() {
               icon={<Radio className="size-7" />}
               title="No attendance session is running"
               description="Start a session to generate a QR code and watch students arrive in real time."
-              action={
-                <Link to="/lecturer/start">
-                  <Button icon={<PlayCircle className="size-4" />}>Start attendance</Button>
-                </Link>
-              }
+              action={<Button to="/lecturer/start" icon={<PlayCircle className="size-4" />}>Start attendance</Button>}
             />
           </CardBody>
         </Card>
@@ -629,21 +625,26 @@ export default function LiveSession() {
               <Button variant="outline" size="sm" block onClick={copyLink} icon={<Copy className="size-4" />}>
                 Copy attendance link
               </Button>
-              <a
+              <Button
                 href={whatsappShare(shareText)}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="block"
+                variant="outline"
+                size="sm"
+                block
+                icon={<Share2 className="size-4" />}
               >
-                <Button variant="outline" size="sm" block icon={<Share2 className="size-4" />}>
-                  Send on WhatsApp
-                </Button>
-              </a>
-              <Link to={`/attend/${live.qrToken}`}>
-                <Button variant="ghost" size="sm" block icon={<ExternalLink className="size-4" />}>
-                  Preview the student screen
-                </Button>
-              </Link>
+                Send on WhatsApp
+              </Button>
+              <Button
+                to={`/attend/${live.qrToken}`}
+                variant="ghost"
+                size="sm"
+                block
+                icon={<ExternalLink className="size-4" />}
+              >
+                Preview the student screen
+              </Button>
             </CardBody>
           </Card>
         </div>
@@ -689,9 +690,9 @@ export default function LiveSession() {
                 title="Nobody is enrolled yet"
                 description="Share an enrolment link so students can register for this class."
                 action={
-                  <Link to="/lecturer/enrolments">
-                    <Button variant="outline">Manage enrolment</Button>
-                  </Link>
+                  <Button to="/lecturer/enrolments" variant="outline">
+                    Manage enrolment
+                  </Button>
                 }
               />
             }

@@ -99,16 +99,12 @@ export default function StudentDashboard() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to="/student/join">
-            <Button variant="outline" icon={<ClipboardList className="size-4" />}>
-              Join a class
-            </Button>
-          </Link>
-          <Link to="/student/history">
-            <Button variant="ghost" icon={<History className="size-4" />}>
-              History
-            </Button>
-          </Link>
+          <Button to="/student/join" variant="outline" icon={<ClipboardList className="size-4" />}>
+            Join a class
+          </Button>
+          <Button to="/student/history" variant="ghost" icon={<History className="size-4" />}>
+            History
+          </Button>
         </div>
       </motion.div>
 
@@ -132,9 +128,9 @@ export default function StudentDashboard() {
               </p>
             </div>
           </div>
-          <Link to={`/attend/${live.qrToken}`}>
-            <Button icon={<QrCode className="size-4" />}>Open attendance page</Button>
-          </Link>
+          <Button to={`/attend/${live.qrToken}`} icon={<QrCode className="size-4" />}>
+            Open attendance page
+          </Button>
         </motion.div>
       )}
 
@@ -210,11 +206,7 @@ export default function StudentDashboard() {
                 icon={<ClipboardList className="size-7" />}
                 title="You are not enrolled in any class yet"
                 description="Ask your lecturer for the class enrolment link, or paste it in Join a Class."
-                action={
-                  <Link to="/student/join">
-                    <Button>Join a class</Button>
-                  </Link>
-                }
+                action={<Button to="/student/join">Join a class</Button>}
               />
             )}
             {enrolled.slice(0, 4).map((c, i) => (
@@ -307,11 +299,14 @@ export default function StudentDashboard() {
             <p className="text-sm text-muted">The help centre walks through every common cause.</p>
           </div>
         </div>
-        <Link to="/support">
-          <Button variant="outline" size="sm" iconRight={<ExternalLink className="size-4" />}>
-            Open help centre
-          </Button>
-        </Link>
+        <Button
+          to="/support"
+          variant="outline"
+          size="sm"
+          iconRight={<ExternalLink className="size-4" />}
+        >
+          Open help centre
+        </Button>
       </div>
 
       {pending.length > 0 && (

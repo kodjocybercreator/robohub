@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   Building2,
@@ -295,15 +294,14 @@ export default function ProfilePage() {
                   </p>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link to="/student/face">
-                      <Button
-                        variant={enrolled ? 'outline' : 'primary'}
-                        size="sm"
-                        icon={<ScanFace className="size-4" />}
-                      >
-                        {enrolled ? 'Manage my face' : 'Register your face'}
-                      </Button>
-                    </Link>
+                    <Button
+                      to="/student/face"
+                      variant={enrolled ? 'outline' : 'primary'}
+                      size="sm"
+                      icon={<ScanFace className="size-4" />}
+                    >
+                      {enrolled ? 'Manage my face' : 'Register your face'}
+                    </Button>
                     {enrolled && (
                       <Button
                         variant="ghost"

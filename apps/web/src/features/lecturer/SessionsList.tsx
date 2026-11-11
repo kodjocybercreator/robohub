@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { CalendarCheck, Download, Radio } from 'lucide-react'
 import { DataTable, TableToolbar, type Column } from '@/components/ui/Table'
 import { Badge, StatusBadge } from '@/components/ui/Badge'
@@ -213,11 +212,7 @@ export default function SessionsList() {
                   ? 'Try clearing the search or status filter.'
                   : 'Start your first attendance session and it will be listed here.'
               }
-              action={
-                <Link to="/lecturer/start">
-                  <Button>Start attendance</Button>
-                </Link>
-              }
+              action={<Button to="/lecturer/start">Start attendance</Button>}
             />
           }
         />

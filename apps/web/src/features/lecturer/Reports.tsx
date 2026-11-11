@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Download, FileSpreadsheet, FileText, GraduationCap, Info } from 'lucide-react'
 import {
@@ -72,11 +71,7 @@ export default function Reports() {
         icon={<GraduationCap className="size-7" />}
         title="No classes to report on"
         description="Reports are generated per class. Assign yourself to a class section first."
-        action={
-          <Link to="/lecturer/classes">
-            <Button variant="outline">Go to my classes</Button>
-          </Link>
-        }
+        action={<Button to="/lecturer/classes" variant="outline">Go to my classes</Button>}
       />
     )
   }

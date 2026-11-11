@@ -90,14 +90,12 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to="/admin/students">
-            <Button icon={<Users className="size-4" />}>Add student</Button>
-          </Link>
-          <Link to="/admin/settings">
-            <Button variant="outline" icon={<SettingsIcon className="size-4" />}>
-              Settings
-            </Button>
-          </Link>
+          <Button to="/admin/students" icon={<Users className="size-4" />}>
+            Add student
+          </Button>
+          <Button to="/admin/settings" variant="outline" icon={<SettingsIcon className="size-4" />}>
+            Settings
+          </Button>
         </div>
       </motion.div>
 
@@ -215,11 +213,9 @@ export default function AdminDashboard() {
                       <span className="font-display text-lg font-extrabold tabular text-success">
                         {present}/{enrolled}
                       </span>
-                      <Link to="/admin/audit">
-                        <Button size="sm" variant="outline">
-                          Trail
-                        </Button>
-                      </Link>
+                      <Button to="/admin/audit" size="sm" variant="outline">
+                        Trail
+                      </Button>
                     </div>
                   </div>
                 )
@@ -289,11 +285,15 @@ export default function AdminDashboard() {
                 </li>
               ))}
             </ul>
-            <Link to="/admin/devices" className="block">
-              <Button variant="outline" size="sm" block icon={<Bluetooth className="size-4" />}>
-                Manage beacons
-              </Button>
-            </Link>
+            <Button
+              to="/admin/devices"
+              variant="outline"
+              size="sm"
+              block
+              icon={<Bluetooth className="size-4" />}
+            >
+              Manage beacons
+            </Button>
           </CardBody>
         </Card>
 

@@ -160,11 +160,9 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <Link to="/lecturer/start">
-          <Button icon={<PlayCircle className="size-4" />} size="lg">
-            Start attendance
-          </Button>
-        </Link>
+        <Button to="/lecturer/start" icon={<PlayCircle className="size-4" />} size="lg">
+          Start attendance
+        </Button>
       </motion.div>
 
       {/* Live session banner */}
@@ -187,11 +185,14 @@ export default function Dashboard() {
               </p>
             </div>
           </div>
-          <Link to="/lecturer/live">
-            <Button variant="dark" size="sm" iconRight={<ArrowRight className="size-4" />}>
-              Open live view
-            </Button>
-          </Link>
+          <Button
+            to="/lecturer/live"
+            variant="dark"
+            size="sm"
+            iconRight={<ArrowRight className="size-4" />}
+          >
+            Open live view
+          </Button>
         </motion.div>
       )}
 
@@ -314,11 +315,9 @@ export default function Dashboard() {
                   </div>
                 </dl>
 
-                <Link to="/lecturer/start" className="block">
-                  <Button block icon={<PlayCircle className="size-4" />}>
-                    Start this session
-                  </Button>
-                </Link>
+                <Button to="/lecturer/start" block icon={<PlayCircle className="size-4" />}>
+                  Start this session
+                </Button>
               </div>
             ) : (
               <EmptyState

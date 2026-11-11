@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowLeft,
@@ -131,11 +131,7 @@ export default function StartAttendance() {
         icon={<PlayCircle className="size-7" />}
         title="No classes to start"
         description="You need at least one assigned class section before you can run attendance."
-        action={
-          <Link to="/lecturer/classes">
-            <Button variant="outline">Go to my classes</Button>
-          </Link>
-        }
+        action={<Button to="/lecturer/classes" variant="outline">Go to my classes</Button>}
       />
     )
   }
@@ -159,11 +155,9 @@ export default function StartAttendance() {
               </p>
             </div>
           </div>
-          <Link to="/lecturer/live">
-            <Button size="sm" variant="dark">
-              Open live session
-            </Button>
-          </Link>
+          <Button to="/lecturer/live" size="sm" variant="dark">
+            Open live session
+          </Button>
         </div>
       )}
 

@@ -249,11 +249,14 @@ export default function EnrolmentManagement() {
                           <Button size="sm" onClick={() => copyLink(inv.token)} icon={<Copy className="size-4" />}>
                             Copy
                           </Button>
-                          <Link to={`/lecturer/classes/${c.section.id}`}>
-                            <Button size="sm" variant="outline" icon={<ClipboardList className="size-4" />}>
-                              Manage
-                            </Button>
-                          </Link>
+                          <Button
+                            to={`/lecturer/classes/${c.section.id}`}
+                            size="sm"
+                            variant="outline"
+                            icon={<ClipboardList className="size-4" />}
+                          >
+                            Manage
+                          </Button>
                           <Button
                             size="sm"
                             variant="outline"

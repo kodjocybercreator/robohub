@@ -216,16 +216,25 @@ export default function MyClasses() {
                   )}
 
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Link to={`/lecturer/classes/${c.section.id}`} className="flex-1">
-                      <Button variant="outline" size="sm" block icon={<Users className="size-4" />}>
-                        Roster
-                      </Button>
-                    </Link>
-                    <Link to="/lecturer/start" className="flex-1">
-                      <Button size="sm" block icon={<PlayCircle className="size-4" />}>
-                        Start
-                      </Button>
-                    </Link>
+                    <Button
+                      to={`/lecturer/classes/${c.section.id}`}
+                      className="flex-1"
+                      variant="outline"
+                      size="sm"
+                      block
+                      icon={<Users className="size-4" />}
+                    >
+                      Roster
+                    </Button>
+                    <Button
+                      to="/lecturer/start"
+                      className="flex-1"
+                      size="sm"
+                      block
+                      icon={<PlayCircle className="size-4" />}
+                    >
+                      Start
+                    </Button>
                     {canEdit && (
                       <Button
                         variant="ghost"
