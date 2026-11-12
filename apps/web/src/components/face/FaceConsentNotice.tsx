@@ -66,7 +66,12 @@ export function FaceConsentNotice({
       </label>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <Button onClick={onAccept} disabled={!agreed} icon={<Fingerprint className="size-4" />}>
+        <Button
+          onClick={onAccept}
+          disabled={!agreed}
+          title={!agreed ? 'Tick the consent checkbox above to continue' : undefined}
+          icon={<Fingerprint className="size-4" />}
+        >
           Accept and open camera
         </Button>
         {onDecline && (

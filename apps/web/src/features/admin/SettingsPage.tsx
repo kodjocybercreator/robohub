@@ -289,6 +289,7 @@ function SetupWizard({ actor, onDone }: { actor: Actor; onDone: () => void }) {
             variant="ghost"
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0}
+            title={step === 0 ? "You're on the first step — there's nothing to go back to" : undefined}
           >
             Back
           </Button>

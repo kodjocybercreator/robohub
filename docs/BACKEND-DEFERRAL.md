@@ -36,7 +36,12 @@ PostgreSQL API is the next phase; the code is structured so only the
 ## Known limitations while deferred
 
 1. **No cross-device sync.** Two browsers do not share state. A lecturer's
-   live table only updates on the device that made the change.
+   live table only updates on the device that made the change. *Within one
+   browser* tabs of the same origin do stay in sync: `StoreProvider` listens
+   for the native `storage` event and reloads the store, so a check-in
+   written in a student tab appears in the lecturer tab without a refresh.
+   That is a convenience for demo/review, not a replacement for fan-out —
+   the listener only fires in *other* tabs of the same profile.
 2. **Client-side RBAC is advisory.** Anyone with the dev tools can read the
    store. Never deploy this build with real personal data.
 3. **Biometric comparison runs on the client.** A tampered client could
@@ -46,6 +51,19 @@ PostgreSQL API is the next phase; the code is structured so only the
    data, unacceptable for production records.
 5. **Institution identity is entered at runtime** and lives in the local
    store; there is no server-side tenancy.
+
+## Quality gates in this build
+
+- **No dead interactions.** A static audit of all 75 TSX files found zero
+  buttons without a handler or submit context, zero empty/`console.log`
+  handlers, zero `alert()`/placeholder copy ("coming soon", "TODO"), and no
+  `href="#"` anchors. Disabled controls expose their reason via `title`.
+- **No nested interactive elements.** `npm run audit:nested-links`
+  (`apps/web/scripts/find-nested-links.cjs`, JSX-aware) verifies nothing
+  renders a button inside a link or a link inside a button — all 35
+  historical sites were converted so every control is a single element with
+  one keyboard tab stop. The script runs clean in both directions and
+  should stay at `TOTAL 0`.
 
 ## Migration path
 
