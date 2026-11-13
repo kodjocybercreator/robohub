@@ -15,11 +15,8 @@ import { Badge } from '@/components/ui/Badge'
 import { DemoBadge } from '@/components/ui/DemoBadge'
 import { Modal } from '@/components/ui/Modal'
 import { FaceConsentNotice } from '@/components/face/FaceConsentNotice'
-import {
-  FaceScanner,
-  type ScannerEvidence,
-  type ScannerVerdict,
-} from '@/components/face/FaceScanner'
+import type { ScannerEvidence, ScannerVerdict } from '@/components/face/FaceScanner'
+import { LazyFaceScanner } from '@/components/face/LazyFaceScanner'
 import { useAuth, useCurrentUser } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -213,7 +210,7 @@ export default function FaceEnrolment() {
         </Card>
       ) : scanning ? (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-          <FaceScanner
+          <LazyFaceScanner
             mode="enrol"
             onSubmit={submitEnrolment}
             onAlternative={decline}

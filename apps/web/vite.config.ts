@@ -56,4 +56,13 @@ export default defineConfig({
   server: {
     port: 5173,
   },
+  build: {
+    // The only chunks above Vite's default 500 kB ceiling are deliberate
+    // on-demand loads: FaceScanner (~1.3 MB face-api.js, fetched when the face
+    // step actually renders) and the exceljs/jsPDF export stack (fetched on the
+    // first PDF/Excel click — CSV needs no library). The entry chunk stays
+    // ~312 kB, so raising the limit here documents that choice instead of
+    // hiding new eager weight.
+    chunkSizeWarningLimit: 1400,
+  },
 })

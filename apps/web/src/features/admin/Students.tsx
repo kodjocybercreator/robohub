@@ -306,7 +306,11 @@ export default function Students() {
             variant="outline"
             onClick={() => openPin(r.student)}
             icon={<KeyRound className="size-4" />}
-            aria-label={`Reset PIN for ${r.student.fullName}`}
+            aria-label={
+              r.student.pinSet
+                ? `Reset PIN for ${r.student.fullName}`
+                : `Activate account for ${r.student.fullName}`
+            }
           >
             {r.student.pinSet ? 'PIN' : 'Activate'}
           </Button>

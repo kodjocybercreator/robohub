@@ -117,7 +117,7 @@ export default function AdminDashboard() {
                   {a.title}
                   <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
                 </p>
-                <p className="mt-1 text-sm leading-relaxed opacity-90">{a.body}</p>
+                <p className="mt-1 text-sm leading-relaxed">{a.body}</p>
               </Link>
             </motion.div>
           ))}
@@ -354,7 +354,7 @@ export default function AdminDashboard() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-ink">{entry.action}</p>
                   <p className="truncate text-xs text-muted">{entry.detail}</p>
-                  <p className="mt-0.5 text-[11px] text-muted/80">
+                  <p className="mt-0.5 text-[11px] text-muted">
                     {entry.actorName} · {formatRelative(entry.createdAt)}
                   </p>
                 </div>

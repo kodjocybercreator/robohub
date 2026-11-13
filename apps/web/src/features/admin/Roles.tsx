@@ -199,7 +199,7 @@ export default function Roles() {
             <Check className="size-4" aria-label="granted" />
           </span>
         ) : (
-          <span className="inline-flex items-center text-muted/60" title="Not granted">
+          <span className="inline-flex items-center text-muted" title="Not granted">
             <Minus className="size-4" aria-label="not granted" />
           </span>
         ),
@@ -359,7 +359,7 @@ export default function Roles() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search accounts…"
               aria-label="Search accounts"
-              className="h-10 w-56 rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              className="h-10 w-56 rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
             />
           }
         />

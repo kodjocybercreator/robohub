@@ -20,21 +20,34 @@
   --color-brand: #c62828;
   --color-brand-deep: #991b1b;
   --color-brand-soft: #f6e4e4;
+  /* brand red for dark surfaces: #c62828 on ink is only 3.36:1, below AA for
+   * the small footer/hero text that sits on #111111. */
+  --color-brand-bright: #ef5350;
 
   /* Surfaces */
   --color-cream: #f7f3e9;
   --color-cream-light: #fcfaf5;
   --color-paper: #ffffff;
 
-  /* Neutrals */
-  --color-muted: #777777;
+  /* Neutrals
+   * muted is #6a6a6a rather than the sampled #777777: the brand hex measures
+   * 4.48:1 on white and 4.29:1 on cream — below the WCAG AA 4.5:1 floor for
+   * the small body text that uses it. #6a6a6a clears AA on every surface
+   * (5.4:1 white, 4.9:1 cream, 4.8:1 on success-soft) and is visually
+   * indistinguishable at these sizes; #777777 survives only on non-text
+   * strokes (select chevron).
+   */
+  --color-muted: #6a6a6a;
   --color-line: #e6e2d8;
   --color-line-strong: #d4d0c6;
 
-  /* Status — always paired with text, never used alone */
-  --color-success: #157f3d;
+  /* Status — always paired with text, never used alone.
+   * success/warning are darkened from the sampled #157f3d / #a16207: both
+   * missed AA (4.48 and 4.20) when set as small text on their own soft tint.
+   * These values clear 4.5:1 on white, cream and their soft backgrounds. */
+  --color-success: #116933;
   --color-success-soft: #e3f5ea;
-  --color-warning: #a16207;
+  --color-warning: #92400e;
   --color-warning-soft: #fdf2dc;
   --color-danger: #c62828;
   --color-danger-soft: #fbe6e6;

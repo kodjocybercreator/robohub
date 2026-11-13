@@ -1,7 +1,11 @@
-import ExcelJS from 'exceljs'
-import { jsPDF } from 'jspdf'
-import autoTable from 'jspdf-autotable'
-
+/**
+ * Document libraries are pulled in on first use, never at page load.
+ *
+ * exceljs + jsPDF + jspdf-autotable together are ~1.3 MB; statically importing
+ * them here would drag that cost into every page that merely offers a CSV
+ * button. CSV needs no library at all, so it stays synchronous and free, while
+ * the XLSX/PDF paths `await import(...)` inside the download call itself.
+ */
 export type ExportRow = (string | number)[]
 
 function saveBlob(blob: Blob, filename: string) {
@@ -41,6 +45,7 @@ export async function downloadExcel(
   headers: string[],
   rows: ExportRow[],
 ): Promise<void> {
+  const { default: ExcelJS } = await import('exceljs')
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet(sheetName.slice(0, 31))
 
@@ -69,14 +74,18 @@ export async function downloadExcel(
   )
 }
 
-export function downloadPdf(
+export async function downloadPdf(
   filename: string,
   title: string,
   subtitle: string,
   headers: string[],
   rows: ExportRow[],
   institution = 'ROBOHUB Attendance System',
-): void {
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ])
   const doc = new jsPDF({ orientation: rows.length > 6 ? 'landscape' : 'portrait', unit: 'pt' })
   const pageWidth = doc.internal.pageSize.getWidth()
 
@@ -153,10 +162,14 @@ export interface AttendanceReceiptFields {
  * with a green confirmation bar (RGB 21,127,61 = the app's success colour).
  * Only WinAnsi-safe glyphs are used so nothing renders as a box.
  */
-export function downloadAttendanceReceipt(
+export async function downloadAttendanceReceipt(
   fields: AttendanceReceiptFields,
   institution = 'ROBOHUB Attendance System',
-): void {
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ])
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt' })
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()

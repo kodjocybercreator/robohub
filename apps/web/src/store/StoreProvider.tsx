@@ -118,13 +118,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   if (!value) {
+    // Boot screen is the whole document until the store hydrates, so it is a
+    // <main> landmark — otherwise automated audits (and screen readers) see a
+    // page with no main while this is on screen.
     return (
-      <div className="flex min-h-screen items-center justify-center bg-cream-light">
+      <main className="flex min-h-screen items-center justify-center bg-cream-light">
         <div className="flex flex-col items-center gap-4">
           <div className="size-10 animate-spin rounded-full border-2 border-line border-t-brand" />
           <p className="text-sm text-muted">Preparing ROBOHUB Attendance…</p>
         </div>
-      </div>
+      </main>
     )
   }
 

@@ -113,8 +113,8 @@ export default function Reports() {
     toast.success('Excel workbook downloaded')
   }
 
-  function toPdf() {
-    downloadPdf(
+  async function toPdf() {
+    await downloadPdf(
       fileStem(),
       `${selected!.course.code} ${selected!.section.name} — Attendance report`,
       `${selected!.course.title} · ${summary!.sessions} sessions · ${summary!.rate}% average`,
@@ -237,8 +237,8 @@ export default function Reports() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={trend} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E6E2D8" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#777777' }} tickLine={false} axisLine={false} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#777777' }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6e6e6e' }} tickLine={false} axisLine={false} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#6e6e6e' }} tickLine={false} axisLine={false} />
                   <Tooltip
                     cursor={{ fill: 'rgba(198,40,40,0.06)' }}
                     contentStyle={{

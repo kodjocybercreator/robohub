@@ -255,8 +255,8 @@ export default function Dashboard() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E6E2D8" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#777777' }} tickLine={false} axisLine={false} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#777777' }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6e6e6e' }} tickLine={false} axisLine={false} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#6e6e6e' }} tickLine={false} axisLine={false} />
                   <Tooltip
                     contentStyle={{
                       borderRadius: 12,

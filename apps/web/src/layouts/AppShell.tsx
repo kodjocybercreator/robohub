@@ -105,7 +105,7 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
       </div>
 
       <nav aria-label="Dashboard" className="flex-1 overflow-y-auto px-3 py-4">
-        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-cream/40">
+        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-cream/60">
           {roleLabel}
         </p>
         <ul className="space-y-1">
@@ -144,7 +144,7 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
 
       <div className="border-t border-white/10 px-4 py-4">
         <DemoBadge compact className="mb-3" />
-        <p className="text-[10px] uppercase tracking-[0.16em] text-cream/40">
+        <p className="text-[10px] uppercase tracking-[0.16em] text-cream/60">
           Learn · Build · Innovate · Inspire
         </p>
       </div>
@@ -305,7 +305,7 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
                               <span className="mt-0.5 block text-xs leading-relaxed text-muted">
                                 {n.body}
                               </span>
-                              <span className="mt-1 block text-[11px] text-muted/80">
+                              <span className="mt-1 block text-[11px] text-muted">
                                 {formatRelative(n.createdAt)}
                               </span>
                             </span>
@@ -327,9 +327,11 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
                   setNotifOpen(false)
                 }}
                 aria-expanded={account}
-                aria-label="Account menu"
-                className="flex items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2.5 transition-colors hover:bg-ink/6"
+                className="relative flex items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2.5 transition-colors hover:bg-ink/6"
               >
+                {/* In-button name hint: keeps the accessible name tied to the
+                    visible avatar/initials instead of replacing them. */}
+                <span className="sr-only">Account menu</span>
                 <span className="flex size-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">
                   {(session?.displayName ?? '?')
                     .split(' ')

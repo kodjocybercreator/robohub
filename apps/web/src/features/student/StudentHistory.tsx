@@ -157,9 +157,9 @@ export default function StudentHistory() {
     toast.success('CSV downloaded', `${filtered.length} record${filtered.length === 1 ? '' : 's'} exported.`)
   }
 
-  function toPdf() {
+  async function toPdf() {
     if (filtered.length === 0) return toast.info('Nothing to export', 'Adjust your filters first.')
-    downloadPdf(
+    await downloadPdf(
       'robohub-my-attendance',
       'Attendance record',
       `${session?.displayName ?? 'Student'} · ${session?.email ?? ''}`,

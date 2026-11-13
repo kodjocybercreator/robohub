@@ -179,7 +179,7 @@ export function TableToolbar({
           onChange={(e) => onSearch(e.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="h-10 w-full rounded-lg border border-line bg-white pl-3.5 pr-3 text-sm text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+          className="h-10 w-full rounded-lg border border-line bg-white pl-3.5 pr-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
         />
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

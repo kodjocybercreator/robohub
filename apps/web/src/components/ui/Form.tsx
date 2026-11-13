@@ -7,7 +7,7 @@ import type {
 import { cn } from '@/lib/cn'
 
 const controlBase =
-  'w-full rounded-lg border bg-white px-3.5 text-sm text-ink placeholder:text-muted/70 ' +
+  'w-full rounded-lg border bg-white px-3.5 text-sm text-ink placeholder:text-muted ' +
   'transition-colors duration-150 disabled:bg-cream disabled:text-muted ' +
   'focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20'
 

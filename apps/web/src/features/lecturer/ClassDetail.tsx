@@ -647,7 +647,7 @@ function TableToolbarLike({
         onChange={(e) => onQuery(e.target.value)}
         placeholder="Search students…"
         aria-label="Search students"
-        className="h-10 w-full rounded-lg border border-line bg-white px-3.5 text-sm text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:max-w-xs"
+        className="h-10 w-full rounded-lg border border-line bg-white px-3.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:max-w-xs"
       />
       <label className="flex items-center gap-2 text-sm text-muted">
         <span className="sr-only sm:not-sr-only">Status</span>

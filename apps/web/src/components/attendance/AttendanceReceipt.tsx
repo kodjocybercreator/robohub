@@ -37,6 +37,7 @@ export function AttendanceReceipt({
   const { db } = useStore()
   const toast = useToast()
   const [photoFailed, setPhotoFailed] = useState(false)
+  const [savingPdf, setSavingPdf] = useState(false)
 
   const session = db.sessions.find((s) => s.id === record.session_id)
   const section = db.sections.find((s) => s.id === record.courseSectionId)
@@ -70,6 +71,21 @@ export function AttendanceReceipt({
       record.rssi !== null ? ` · ${record.rssi} dBm` : ''
     }`,
     faceMethod,
+  }
+
+  async function saveReceipt() {
+    setSavingPdf(true)
+    try {
+      await downloadAttendanceReceipt(
+        fields,
+        db.settings.institutionName || 'ROBOHUB Attendance System',
+      )
+      toast.success('Receipt downloaded', 'Check your downloads folder.')
+    } catch {
+      toast.error('Could not build the PDF', 'Please try again.')
+    } finally {
+      setSavingPdf(false)
+    }
   }
 
   async function share() {
@@ -168,7 +184,8 @@ export function AttendanceReceipt({
         {/* -------- actions -------- */}
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
           <Button
-            onClick={() => downloadAttendanceReceipt(fields, db.settings.institutionName || 'ROBOHUB Attendance System')}
+            onClick={saveReceipt}
+            loading={savingPdf}
             icon={<FileDown className="size-4" />}
           >
             Download PDF receipt

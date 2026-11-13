@@ -218,7 +218,7 @@ function SiteFooter() {
               student identification and ESP32 Bluetooth verification to make classroom
               attendance more reliable.
             </p>
-            <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-brand">
+            <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-brand-bright">
               Scan. Verify. Attend.
             </p>
           </div>

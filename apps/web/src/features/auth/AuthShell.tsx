@@ -38,7 +38,7 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
           </Link>
 
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-bright">
               Scan · Verify · Attend
             </p>
             <p className="mt-4 max-w-sm font-display text-3xl font-extrabold leading-tight text-white">
@@ -56,7 +56,7 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
             />
           </div>
 
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-cream/40">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-cream/60">
             Learn · Build · Innovate · Inspire
           </p>
         </div>

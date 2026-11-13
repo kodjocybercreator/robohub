@@ -38,11 +38,8 @@ import {
 import type { Actor } from '@/services/core'
 import { resolveSessionToken } from '@/services/sessions'
 import { FaceConsentNotice } from '@/components/face/FaceConsentNotice'
-import {
-  FaceScanner,
-  type ScannerEvidence,
-  type ScannerVerdict,
-} from '@/components/face/FaceScanner'
+import type { ScannerEvidence, ScannerVerdict } from '@/components/face/FaceScanner'
+import { LazyFaceScanner } from '@/components/face/LazyFaceScanner'
 import { AttendanceReceipt } from '@/components/attendance/AttendanceReceipt'
 import type { AttendanceRecord, AttendanceSession, Student } from '@/store/types'
 import { formatTime } from '@/lib/format'
@@ -428,7 +425,7 @@ export default function AttendPage() {
                   )}
                 >
                   <span className="font-semibold">{c.label}</span>
-                  <span className="mt-0.5 block text-xs opacity-90">{c.detail}</span>
+                  <span className="mt-0.5 block text-xs">{c.detail}</span>
                 </li>
               ))}
             </ul>
@@ -734,7 +731,7 @@ export default function AttendPage() {
               </section>
             ) : (
               <div className="mt-5">
-                <FaceScanner
+                <LazyFaceScanner
                   mode={enrolled ? 'verify' : 'enrol'}
                   onSubmit={handleFace}
                   requireLiveness={bio.livenessRequired}

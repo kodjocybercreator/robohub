@@ -64,6 +64,30 @@ PostgreSQL API is the next phase; the code is structured so only the
   historical sites were converted so every control is a single element with
   one keyboard tab stop. The script runs clean in both directions and
   should stay at `TOTAL 0`.
+- **Bundle discipline.** Route-level `React.lazy` plus click-time dynamic
+  imports keep the entry chunk at ~319 kB (gzip ~100 kB). The Excel/PDF
+  stack (exceljs + jsPDF + jspdf-autotable, ~1.3 MB combined) is fetched
+  only when an export button is clicked — CSV needs no library — and the
+  face scanner (face-api.js + model weights) loads only when the face step
+  actually renders, behind `LazyFaceScanner`'s local Suspense boundary so
+  the surrounding flow never unmounts. The only chunks above 500 kB are
+  those deliberate on-demand loads.
+- **Accessibility.** axe-core 4.12 audits of `/`, `/login`, `/student`,
+  `/lecturer`, `/admin` and `/admin/students` — including desktop-only
+  chrome forced visible so hidden sidebars are covered — report zero
+  violations; Lighthouse scores **100 accessibility / 100 best practices /
+  100 SEO** on all five sampled surfaces. Every load phase has a `<main>`
+  landmark (boot splash and route loader included), skip links target the
+  shell's main, tab order follows DOM order with no positive `tabindex`,
+  and focus rings use brand red. Where the sampled brand palette missed
+  WCAG AA for small text, darker derivatives were introduced with the
+  rationale documented beside the tokens in `src/index.css`.
+- **Reduced motion.** The global `prefers-reduced-motion` block in
+  `index.css` covers CSS animation and transitions; `MotionConfig
+  reducedMotion="user"` in `main.tsx` covers framer-motion, which animates
+  inline styles from JavaScript and is otherwise unreachable by that CSS.
+- **Responsive.** Every authenticated and public surface was measured at a
+  real 417 px viewport with zero horizontal overflow.
 
 ## Migration path
 

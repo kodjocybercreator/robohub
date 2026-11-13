@@ -90,7 +90,7 @@ function ForbiddenPage() {
 
 export default function App() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<PageLoader standalone />}>
       <AnimatedRoutes />
     </Suspense>
   )

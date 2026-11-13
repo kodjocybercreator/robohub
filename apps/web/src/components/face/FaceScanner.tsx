@@ -42,7 +42,7 @@ export interface ScannerVerdict {
   message: string
 }
 
-interface FaceScannerProps {
+export interface FaceScannerProps {
   mode: 'enrol' | 'verify'
   /** Parent runs the service and returns the verdict — the scanner never decides alone. */
   onSubmit: (evidence: ScannerEvidence) => Promise<ScannerVerdict>
