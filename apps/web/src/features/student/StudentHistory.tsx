@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -247,7 +246,6 @@ export default function StudentHistory() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="brand">{enrolled.length} active classes</Badge>
           <Badge tone="neutral">{stats.references} confirmed records</Badge>
-          <DemoBadge />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={toCsv} icon={<Download className="size-4" />}>
@@ -433,7 +431,7 @@ export default function StudentHistory() {
                   open.record
                     ? open.record.verificationMethod === 'ble-native'
                       ? 'Native Bluetooth scan'
-                      : 'Bluetooth scan (web preview)'
+                      : 'Bluetooth scan'
                     : '—'
                 }
               />

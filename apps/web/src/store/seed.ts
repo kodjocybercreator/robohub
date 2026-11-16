@@ -1,10 +1,11 @@
 import {
   defaultBiometricSettings,
-  hashPassword,
+  secureToken,
   STORAGE_VERSION,
   uid,
   type Database,
 } from './db'
+import { createSecret } from './credentials'
 import { images } from '@/data/images'
 import { FACE_CONSENT_PURPOSE } from '@/services/biometrics'
 import { encodeTemplate } from '@/lib/biometricCrypto'
@@ -14,6 +15,8 @@ import type {
   ClassEnrolment,
   CourseSection,
   EnrolmentInvitation,
+  Lecturer,
+  Student,
 } from './types'
 
 /**
@@ -120,42 +123,47 @@ export async function buildSeed(): Promise<Database> {
 
   /* ---------------- Users, lecturers, students ---------------- */
 
-  const salt = 'robohub-demo-salt'
-  const adminPass = await hashPassword('Admin@123', salt)
-  const lecturerPass = await hashPassword('Lecturer@123', salt)
+  /*
+   * Every seeded account gets its own verifier and its own random salt — a
+   * shared demo salt would make one leaked digest reusable across accounts.
+   */
+  async function staffCredential(password: string) {
+    const verifier = await createSecret(password)
+    return { passwordHash: verifier.hash, passwordSalt: verifier.salt }
+  }
 
   const users: Database['users'] = [
     {
-      id: uid('usr'), email: 'super@robohub.edu.gh', passwordHash: adminPass,
+      id: uid('usr'), email: 'super@robohub.edu.gh', ...(await staffCredential('Admin@123')),
       role: 'super_admin', status: 'active', displayName: 'System Super Administrator',
       createdAt: iso(daysAgo(70)),
     },
     {
-      id: uid('usr'), email: 'admin@robohub.edu.gh', passwordHash: adminPass,
+      id: uid('usr'), email: 'admin@robohub.edu.gh', ...(await staffCredential('Admin@123')),
       role: 'admin', status: 'active', displayName: 'Platform Administrator',
       createdAt: iso(daysAgo(70)),
     },
   ]
 
-  const lecturers = LECTURERS.map((l) => {
+  const lecturers: Lecturer[] = []
+  for (const l of LECTURERS) {
     const userId = uid('usr')
     users.push({
-      id: userId, email: l.email, passwordHash: lecturerPass, role: 'lecturer',
-      status: 'active', displayName: l.fullName, createdAt: iso(daysAgo(69)),
+      id: userId, email: l.email, ...(await staffCredential('Lecturer@123')),
+      role: 'lecturer', status: 'active', displayName: l.fullName,
+      createdAt: iso(daysAgo(69)),
     })
-    return {
+    lecturers.push({
       id: uid('lec'), userId, staffId: l.staffId, fullName: l.fullName,
       email: l.email, department: l.department, status: 'active' as const,
       createdAt: iso(daysAgo(69)),
-    }
-  })
+    })
+  }
 
-  const students = STUDENT_NAMES.map((name, i) => {
+  const students: Student[] = STUDENT_NAMES.map((name, i) => {
     const prog = PROGRAMMES[i % PROGRAMMES.length]
     const year = 2023 + (i % 3)
     const universityId = `RH/${prog.prefix}/${year}/${String(i + 1).padStart(3, '0')}`
-    // First ten already have activated accounts so login can be demonstrated.
-    const hasAccount = i < 10
     return {
       id: uid('stu'),
       universityId,
@@ -164,8 +172,7 @@ export async function buildSeed(): Promise<Database> {
       programme: prog.programme,
       department: prog.department,
       level: 200 + (i % 3) * 100,
-      pin: hasAccount ? '4821' : undefined,
-      pinSet: hasAccount,
+      pinSet: false,
       status: 'active' as const,
       // Registered profile photo for the demo account — display only, it is
       // never used as (or confused with) biometric data.
@@ -173,6 +180,19 @@ export async function buildSeed(): Promise<Database> {
       createdAt: iso(daysAgo(60)),
     }
   })
+
+  /*
+   * The first ten students start with an activated account so student sign-in
+   * and the attendance PIN gate can be walked through. The PIN itself is
+   * never stored — only a PBKDF2 verifier with a per-student salt.
+   */
+  const DEMO_STUDENT_PIN = '4821'
+  for (let i = 0; i < Math.min(10, students.length); i++) {
+    const verifier = await createSecret(DEMO_STUDENT_PIN)
+    students[i].pinHash = verifier.hash
+    students[i].pinSalt = verifier.salt
+    students[i].pinSet = true
+  }
 
   /* ---------------- Facial enrolments (biometrics layer) ---------------- */
   /*
@@ -315,7 +335,8 @@ export async function buildSeed(): Promise<Database> {
     lecturerId: section.lecturerId,
     academicYearId,
     semesterId,
-    token: `r4b0h${i}x${Array.from({ length: 40 }, (_, k) => 'abcdef0123456789'[(k * 7 + i * 3) % 16]).join('')}`,
+    // Cryptographically random, one per class — not a patterned string.
+    token: secureToken(20),
     enrolmentDeadline: iso(daysAhead(14 + i)),
     isActive: true,
     createdAt: iso(daysAgo(30 - i)),

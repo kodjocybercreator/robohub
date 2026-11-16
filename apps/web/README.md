@@ -1,32 +1,84 @@
-# React + TypeScript + Vite
+# ROBOHUB Attendance — web client
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React + TypeScript + Vite application for the ROBOHUB Attendance System.
+It is a **frontend-complete preview**: data persists in the browser
+(`localStorage`) and the Express + PostgreSQL API is the next phase. Read the
+repository-level [`docs/BACKEND-DEFERRAL.md`](../../docs/BACKEND-DEFERRAL.md)
+before treating anything here as production behaviour.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 20 or newer (developed against Node 24)
+- A secure context for the camera (`https://` or `http://localhost`)
 
-## React Compiler
+## Commands
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev              # http://localhost:5173
+npm run build            # tsc -b && vite build  → dist/
+npm run preview          # serve the production build
+npm run verify           # typecheck + lint + tests + nested-link audit
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Individual gates:
+
+```bash
+npx tsc -b                    # type-check (strict)
+npm run lint                  # oxlint
+npm test                      # vitest run
+npm run audit:nested-links    # no button-inside-link / link-inside-button
+```
+
+## Demo credentials
+
+| Role | Credential |
+|---|---|
+| Super admin | `super@robohub.edu.gh` / `Admin@123` |
+| Admin | `admin@robohub.edu.gh` / `Admin@123` |
+| Lecturer | `k.asante@robohub.edu.gh` / `Lecturer@123` |
+| Student | `RH/ROB/2023/001` / PIN `4821` (first ten seeded students share it) |
+
+Seeded data is fictional and a **DEMO MODE** badge is shown throughout. Reset
+it from **Settings → Demo data**.
+
+## Where things live
+
+```
+src/
+├── components/      UI kit, face scanner, receipt, QR card
+├── features/        landing, auth, student, lecturer, admin, legal
+├── services/        domain logic — the seam the API will replace
+├── store/           schema, persistence, migrations, seed, auth, permissions,
+│                    credentials (PBKDF2 hashing)
+├── lib/             export (CSV/Excel/PDF), format, links, template crypto
+└── test/            shared fixtures for the service tests
+```
+
+`services/*` is the only layer that mutates state. Components render decisions;
+they never make them. Every authorisation check lives in `store/permissions.ts`
+and is enforced again inside the service that writes.
+
+## Credential handling
+
+- PINs and passwords are stored as **PBKDF2-SHA256 verifiers** (120 000
+  rounds) with a per-account random salt — never in clear text. See
+  `src/store/credentials.ts`.
+- Legacy v2 stores (which held PINs in clear text and used one shared salt) are
+  migrated to v3 automatically on load; staff credentials are re-hashed with a
+  per-account salt on the next successful sign-in.
+- This is still browser-side, so it is a demonstration stand-in. The API must
+  move to argon2id with a server-side pepper.
+
+## Tests
+
+`vitest` covers the security-critical service layer: the attendance gate order,
+the PIN requirement, biometric threshold/liveness/rate-limit decisions,
+template encryption round-trips, retention purge, and the permission matrix.
+These are unit tests only — camera and BLE paths still need real devices
+(see `docs/BIOMETRICS.md` §10).
+
+## Caveats
+
+No backend, no cross-device sync, client-side RBAC, simulated BLE, and
+on-device face comparison. Do not deploy with real personal data.

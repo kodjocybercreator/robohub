@@ -21,6 +21,7 @@ import type {
   SystemSettings,
   User,
 } from './types'
+import { LEGACY_SALT, createSecret } from './credentials'
 
 /**
  * Local persistence layer.
@@ -39,8 +40,11 @@ export const STORAGE_KEY = 'robohub.attendance.store'
  * v2 — adds the biometrics layer (face enrolments, protected templates,
  *      attempt audit, per-session check-in stages) and the biometric
  *      settings block.
+ * v3 — credential hardening: PINs are no longer stored in clear text, every
+ *      credential carries its own salt, verifiers move to PBKDF2-SHA256, and
+ *      the biometric attempt-retention purge runs automatically on hydrate.
  */
-export const STORAGE_VERSION = 2
+export const STORAGE_VERSION = 3
 
 export interface Database {
   version: number
@@ -95,30 +99,18 @@ export function secureToken(bytes = 24): string {
 }
 
 /**
- * Salted SHA-256 password digest.
+ * Read the store, migrating it forward to the current schema.
  *
- * Honest status: this is real hashing, but it is a stand-in for argon2/bcrypt,
- * which the backend must use. Never ship this as production credential storage.
+ * Async because the v2 → v3 migration re-hashes every clear-text PIN with
+ * PBKDF2; callers await it before rendering.
  */
-export async function hashPassword(password: string, salt: string): Promise<string> {
-  if (globalThis.crypto?.subtle) {
-    const data = new TextEncoder().encode(`${salt}:${password}`)
-    const digest = await crypto.subtle.digest('SHA-256', data)
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-  }
-  // Fallback for non-secure contexts — demo only.
-  let h = 0
-  const s = `${salt}:${password}`
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0
-  return `fallback_${(h >>> 0).toString(16)}`
-}
-
-export function loadDatabase(): Database | null {
+export async function loadDatabase(): Promise<Database | null> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     let parsed = JSON.parse(raw) as Database
     if (parsed.version === 1) parsed = migrateV1toV2(parsed)
+    if (parsed.version === 2) parsed = await migrateV2toV3(parsed)
     if (parsed.version !== STORAGE_VERSION) {
       // Unknown version — rebuild from seed rather than guess.
       return null
@@ -144,6 +136,40 @@ function migrateV1toV2(old: Database): Database {
   return next
 }
 
+/**
+ * v2 → v3: credential hardening.
+ *
+ * 1. v2 stored student PINs in clear text (`student.pin`). Each one is
+ *    replaced by a fresh PBKDF2 verifier plus its own salt, and the clear
+ *    text is deleted. Doing this eagerly means the plain-text PIN does not
+ *    survive one more page load.
+ * 2. v2 hashed every staff password with one shared salt. That salt is
+ *    recorded per account so existing credentials still verify, and each one
+ *    is re-hashed with a per-account salt on the next successful sign-in.
+ */
+async function migrateV2toV3(old: Database): Promise<Database> {
+  const next = old as unknown as Database
+
+  const legacyStudents = next.students as Array<Student & { pin?: string }>
+  for (const student of legacyStudents) {
+    if (typeof student.pin === 'string' && student.pin.length > 0) {
+      const verifier = await createSecret(student.pin)
+      student.pinHash = verifier.hash
+      student.pinSalt = verifier.salt
+      student.pinSet = true
+    }
+    // Drop the clear-text credential from the payload entirely.
+    delete student.pin
+  }
+
+  for (const user of next.users) {
+    if (!user.passwordSalt) user.passwordSalt = LEGACY_SALT
+  }
+
+  next.version = 3
+  return next
+}
+
 /** Fill anything a partial/older payload is missing so reads never crash. */
 function normalise(db: Database): Database {
   db.faceEnrolments ??= []
@@ -151,6 +177,13 @@ function normalise(db: Database): Database {
   db.faceAttempts ??= []
   db.checkIns ??= []
   db.settings.biometric ??= defaultBiometricSettings()
+  for (const user of db.users) {
+    if (!user.passwordSalt) user.passwordSalt = LEGACY_SALT
+  }
+  for (const student of db.students as Array<Student & { pin?: string }>) {
+    // Defensive: never keep a clear-text PIN, whatever the payload said.
+    if ('pin' in student) delete student.pin
+  }
   return db
 }
 

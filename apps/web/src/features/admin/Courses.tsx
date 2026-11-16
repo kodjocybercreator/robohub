@@ -8,7 +8,6 @@ import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input, Select, Textarea } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -237,7 +236,6 @@ export default function Courses() {
         <div className="flex flex-wrap gap-2">
           <Badge tone="brand">{stats.courses} courses</Badge>
           <Badge tone="neutral">{stats.sections} sections</Badge>
-          <DemoBadge />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={exportCsv} icon={<Download className="size-4" />}>

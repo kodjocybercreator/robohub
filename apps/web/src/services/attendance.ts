@@ -1,6 +1,8 @@
-import { uid } from '@/store/db'
+import { secureToken, uid } from '@/store/db'
+import { verifySecret } from '@/store/credentials'
 import type {
   AttendanceRecord,
+  AttendanceSession,
   Database,
   FaceVerification,
   FaceVerificationMethod,
@@ -38,6 +40,11 @@ export interface AttendanceInput {
   token: string
   universityId: string
   ble: BleProbe | null
+  /**
+   * The student's PIN. Verified here, never trusted as a flag — a check-in
+   * without a correct PIN (or a staff confirmation in person) is refused.
+   */
+  pin?: string
 }
 
 export interface VerificationOutcome {
@@ -77,12 +84,15 @@ const PENDING = (id: string, label: string, detail: string): VerificationCheck =
  * This is the single source of truth for the checklist the student sees —
  * the UI never decides on its own whether a check passed.
  */
-export function runVerification(db: Database, input: AttendanceInput): VerificationOutcome {
+export async function runVerification(
+  db: Database,
+  input: AttendanceInput,
+): Promise<VerificationOutcome> {
   const checks: VerificationCheck[] = []
   const id = input.universityId.trim().toUpperCase()
 
   /* 1 — QR token */
-  let session
+  let session: AttendanceSession
   try {
     session = resolveSessionToken(db, input.token)
     checks.push(PASS('token', 'QR code accepted', 'The code belongs to a live attendance session.'))
@@ -126,6 +136,59 @@ export function runVerification(db: Database, input: AttendanceInput): Verificat
   checks.push(
     PASS('identity', 'Student identity', `${student.fullName} · ${student.universityId}`),
   )
+
+  /*
+   * 3b — credential proof.
+   *
+   * Knowing a University ID is not identity: IDs appear on class lists and
+   * are easy to read off someone else's screen. Attendance therefore needs
+   * the PIN that belongs to the account, verified against its PBKDF2
+   * verifier. A lecturer confirming the student in person is the documented
+   * alternative and satisfies the same gate.
+   */
+  if (!student.pinSet || !student.pinHash || !student.pinSalt) {
+    checks.push(
+      FAIL(
+        'credential',
+        'Account activated',
+        'This account has no PIN yet. Activate it before marking attendance.',
+      ),
+    )
+    return {
+      ok: false,
+      checks,
+      reason: 'Activate your student account (set a PIN) before marking attendance.',
+    }
+  }
+
+  const staffConfirmed = db.faceAttempts.some(
+    (a) =>
+      a.sessionId === session.id &&
+      a.studentId === student.id &&
+      a.outcome === 'manual_approved',
+  )
+
+  if (input.pin && (await verifySecret(input.pin.trim(), student.pinSalt, student.pinHash))) {
+    checks.push(PASS('credential', 'PIN verified', 'The PIN matches this student record.'))
+  } else if (staffConfirmed) {
+    checks.push(
+      PASS(
+        'credential',
+        'Identity confirmed in person',
+        'A member of staff confirmed your identity for this session.',
+      ),
+    )
+  } else if (!input.pin) {
+    checks.push(
+      FAIL('credential', 'PIN verified', 'Enter your PIN to prove this is your account.'),
+    )
+    return { ok: false, checks, reason: 'Enter your PIN to prove this is your account.' }
+  } else {
+    checks.push(
+      FAIL('credential', 'PIN verified', 'That PIN is not correct for this University ID.'),
+    )
+    return { ok: false, checks, reason: 'That PIN is not correct for this University ID.' }
+  }
 
   /* 4 — enrolment */
   const enrolment = db.enrolments.find(
@@ -324,11 +387,9 @@ export function runVerification(db: Database, input: AttendanceInput): Verificat
 
 function makeReference(): string {
   const t = Date.now().toString(36).toUpperCase()
-  const n = Math.floor(Math.random() * 46656)
-    .toString(36)
-    .toUpperCase()
-    .padStart(3, '0')
-  return `RH-ATT-${t}-${n}`
+  // Random suffix from the CSPRNG — two check-ins in the same millisecond
+  // must not be able to collide on a printed reference.
+  return `RH-ATT-${t}-${secureToken(3).toUpperCase()}`
 }
 
 /**
@@ -336,12 +397,12 @@ function makeReference(): string {
  * record. The checks are repeated here because this is the function that
  * actually mutates state — the read-only pass above is for display.
  */
-export function recordAttendance(
+export async function recordAttendance(
   draft: Database,
   input: AttendanceInput,
   actor: Actor,
-): AttendanceRecord {
-  const outcome = runVerification(draft, input)
+): Promise<AttendanceRecord> {
+  const outcome = await runVerification(draft, input)
   if (!outcome.ok || !outcome.sessionId || !outcome.studentId) {
     const failed = outcome.checks.find((c) => c.status === 'fail')
     throw new ServiceError(outcome.reason ?? failed?.detail ?? 'Verification failed.')

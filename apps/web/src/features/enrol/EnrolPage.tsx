@@ -12,7 +12,6 @@ import { Logo } from '@/components/ui/Logo'
 import { Button } from '@/components/ui/Button'
 import { Badge, StatusBadge } from '@/components/ui/Badge'
 import { Field, FormError, Input } from '@/components/ui/Form'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useStore } from '@/store/StoreProvider'
 import { useAuth } from '@/store/AuthProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -211,7 +210,6 @@ export default function EnrolPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="brand">{course.code}</Badge>
           <StatusBadge status={deadlinePassed ? 'expired' : 'active'} />
-          <DemoBadge />
         </div>
 
         <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">

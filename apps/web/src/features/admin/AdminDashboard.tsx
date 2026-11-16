@@ -17,7 +17,6 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { StatCard, EmptyState, Avatar } from '@/components/ui/Feedback'
 import { Badge, StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth, useCurrentUser } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { adminAlerts, platformStats } from '@/services/admin'
@@ -374,7 +373,6 @@ export default function AdminDashboard() {
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <Badge tone="brand">{session?.role === 'super_admin' ? 'Super admin' : 'Admin'}</Badge>
           <Badge tone="neutral">{user?.status ?? 'active'}</Badge>
-          <DemoBadge />
         </span>
       </div>
 

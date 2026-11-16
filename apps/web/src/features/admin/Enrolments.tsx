@@ -22,7 +22,6 @@ import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Textarea } from '@/components/ui/Form'
 import { Tabs } from '@/components/ui/Tabs'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -418,7 +417,6 @@ export default function Enrolments() {
           <Badge tone="success">{stats.enrolled} enrolled</Badge>
           <Badge tone="neutral">{stats.rejected} rejected</Badge>
           <Badge tone="brand">{stats.activeLinks} live links</Badge>
-          <DemoBadge />
         </div>
         <Button variant="outline" size="sm" onClick={exportRoster} icon={<ClipboardCopy className="size-4" />}>
           Export roster CSV

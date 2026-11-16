@@ -25,7 +25,10 @@ export type AccountStatus = 'active' | 'inactive' | 'suspended'
 export interface User {
   id: string
   email: string
+  /** PBKDF2-SHA256 verifier (or a legacy v2 digest awaiting upgrade). */
   passwordHash: string
+  /** Per-account salt. Never shared between accounts. */
+  passwordSalt: string
   role: Role
   status: AccountStatus
   displayName: string
@@ -42,7 +45,14 @@ export interface Student {
   programme: string
   department: string
   level: number
-  pin?: string
+  /**
+   * PBKDF2-SHA256 verifier for the student's PIN. The PIN itself is never
+   * stored, and never leaves the sign-in / attendance-verification path.
+   */
+  pinHash?: string
+  /** Per-student salt for `pinHash`. */
+  pinSalt?: string
+  /** True once the student has an activated account with a PIN. */
   pinSet: boolean
   status: AccountStatus
   /** Optional registered profile photo — never used as biometric data. */

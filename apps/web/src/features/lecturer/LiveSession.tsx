@@ -663,11 +663,11 @@ export default function LiveSession() {
                 title={
                   rows.every((r) => r.hasRecord)
                     ? 'Everyone in this session already has an attendance record'
-                    : 'Demo tooling: writes a real attendance record through the same verification path'
+                    : 'Confirms the next student in person and records it through the same verification path'
                 }
                 icon={<UserCheck className="size-4" />}
               >
-                Simulate check-in
+                Assisted check-in
               </Button>
             }
           />

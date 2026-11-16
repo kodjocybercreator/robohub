@@ -12,7 +12,6 @@ import {
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { Modal } from '@/components/ui/Modal'
 import { FaceConsentNotice } from '@/components/face/FaceConsentNotice'
 import type { ScannerEvidence, ScannerVerdict } from '@/components/face/FaceScanner'
@@ -151,7 +150,6 @@ export default function FaceEnrolment() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {statusBadge}
-              <DemoBadge />
             </div>
           }
         />

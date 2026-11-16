@@ -9,7 +9,6 @@ import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input, Select } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -325,7 +324,6 @@ export default function Sections() {
           <Badge tone="brand">{stats.sections} active</Badge>
           <Badge tone="neutral">{stats.archived} archived</Badge>
           <Badge tone="info">{stats.withApproval} need approval</Badge>
-          <DemoBadge />
         </div>
         <Button onClick={openCreate} icon={<Plus className="size-4" />} disabled={!calendarReady}>
           New class section

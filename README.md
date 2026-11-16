@@ -45,7 +45,9 @@ declares a match. Full policy, privacy, retention, Ghana DPA checklist and the
   camera scanning UI (animated frame, lighting/face indicators, multi-sample
   capture, quality gates, blink liveness), re-enrolment, and one-tap template
   deletion
-- Check-in flow: **QR → ID → beacon → face → confirmation receipt**
+- Check-in flow: **QR → ID + PIN → beacon → face → confirmation receipt**
+  (the PIN proves the account, the beacon proves the room, the face proves the
+  person)
   (green confirmation, profile circle, Programme/Lecturer/Reference fields,
   three green badges, PDF download, share, dashboard/history buttons)
 - Non-biometric alternative: request a lecturer-assisted identity check
@@ -87,6 +89,8 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # production build (tsc + vite)
 npm run preview
+npm test           # vitest — service-layer test suite
+npm run verify     # typecheck + lint + tests + nested-link audit
 ```
 
 Type-check alone: `npx tsc -b`
@@ -123,7 +127,8 @@ robohub-attendance/
 │       ├── components/        # UI kit, face scanner, receipt, QR card
 │       ├── features/          # landing, auth, student, lecturer, admin, legal
 │       ├── services/          # domain logic — THE seam to the future API
-│       ├── store/             # schema, persistence, seed, auth, permissions
+│       ├── store/             # schema, persistence, seed, auth, permissions,
+│       │                      #   credential hashing (PBKDF2)
 │       └── lib/               # export (CSV/Excel/PDF), format, links, crypto
 ├── docs/
 │   ├── BIOMETRICS.md          # privacy, retention, Ghana DPA, limits, test matrix
@@ -152,8 +157,11 @@ robohub-attendance/
 - The official logo is in use: `public/logo/robohub-logo.jpg` (the original
   1080 × 616 lockup — never redesigned, recoloured or cropped; `Logo.tsx` falls
   back to a labelled placeholder only if the file is ever missing).
-- Password/PIN hashing uses a salted digest as a stand-in (argon2 server-side
-  later).
+- Password/PIN hashing uses PBKDF2-SHA256 (120 000 rounds) with a per-account
+  random salt, computed in the browser. Clear-text PINs are gone and every v2
+  store is migrated forward on load — but the verifier still sits beside the
+  data it protects, so the API must move to argon2id with a server-side
+  pepper.
 
 ---
 

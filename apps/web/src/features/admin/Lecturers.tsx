@@ -15,7 +15,6 @@ import { EmptyState, StatCard, Avatar } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -262,7 +261,6 @@ export default function Lecturers() {
           <Badge tone="brand">{stats.total} staff</Badge>
           <Badge tone="success">{stats.active} active</Badge>
           <Badge tone="neutral">{stats.departments} departments</Badge>
-          <DemoBadge />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={exportCsv} icon={<Download className="size-4" />}>

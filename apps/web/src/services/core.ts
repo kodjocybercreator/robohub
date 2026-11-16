@@ -1,4 +1,7 @@
 import { uid } from '@/store/db'
+
+/** Maximum audit rows retained in the local demo store. */
+export const AUDIT_LIMIT = 5000
 import type {
   AppNotification,
   AuditLogEntry,
@@ -59,7 +62,14 @@ export function logAudit(
     detail: entry.detail,
   }
   draft.audit.unshift(row)
-  if (draft.audit.length > 500) draft.audit.length = 500
+  /*
+   * The audit trail is the evidence that biometric decisions, credential
+   * changes and enrolment approvals happened. It is bounded only to keep
+   * localStorage from filling up — high enough that a review session never
+   * silently loses entries, and the cap is documented in
+   * docs/BACKEND-DEFERRAL.md (the API replaces it with an append-only table).
+   */
+  if (draft.audit.length > AUDIT_LIMIT) draft.audit.length = AUDIT_LIMIT
 }
 
 /** Create an in-app notification for a user or an entire role. */
@@ -81,5 +91,5 @@ export function notify(
     ...input,
   }
   draft.notifications.unshift(row)
-  if (draft.notifications.length > 300) draft.notifications.length = 300
+  if (draft.notifications.length > 500) draft.notifications.length = 500
 }

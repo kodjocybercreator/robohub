@@ -21,7 +21,7 @@ PostgreSQL API is the next phase; the code is structured so only the
 | Concern | Stand-in (this build) | Real implementation |
 |---|---|---|
 | Database | `localStorage` via `src/store/db.ts` (versioned schema + migrations) | PostgreSQL, normalised schema mirroring `src/store/types.ts` |
-| Passwords / PINs | Salted SHA-256 digest (`hashPassword`) | argon2id, per-user salt, pepper in KMS |
+| Passwords / PINs | PBKDF2-SHA256, 120 000 rounds, per-account random salt (`src/store/credentials.ts`). v2 clear-text PINs are migrated on load; legacy shared-salt digests are re-hashed on next sign-in. | argon2id, per-user salt, pepper in KMS |
 | Sessions | Client-side auth context | Server sessions / JWT with rotation + revocation |
 | Authorisation | `store/permissions.ts` enforced in the service layer | **Every check re-enforced on every API route** — hiding a button is never authorisation |
 | QR tokens | Random tokens resolved client-side, expiry enforced in `resolveSessionToken` | Signed, server-issued, server-validated tokens with rotation |
@@ -32,6 +32,7 @@ PostgreSQL API is the next phase; the code is structured so only the
 | Notifications | In-app list only; share actions open the user's own mail/WhatsApp | Email/SMS delivery + push |
 | Audit log | `db.audit` array written by the services | Append-only server table, tamper-evident |
 | Rate limiting | In-store attempt counters | Server-side limiter independent of the client |
+| Tests | Vitest unit tests over the service layer (`npm test`) | Integration + device tests against the API |
 
 ## Known limitations while deferred
 
@@ -53,6 +54,20 @@ PostgreSQL API is the next phase; the code is structured so only the
    store; there is no server-side tenancy.
 
 ## Quality gates in this build
+
+- **Automated tests.** `npm test` runs a Vitest suite over the parts that
+  must not regress silently: the attendance gate order and PIN requirement,
+  biometric threshold/liveness/rate-limit decisions, template
+  encode/decode round-trips, retention purge, credential hashing and the
+  permission matrix. It is a unit suite — it does not replace the device
+  matrix in `docs/BIOMETRICS.md`.
+- **Credentials are never stored in clear text.** PINs and passwords are
+  PBKDF2-SHA256 verifiers with a per-account salt; the v2 → v3 migration
+  deletes any clear-text PIN it finds. The in-product note about hashing is
+  therefore accurate as of v3, where v2 was not.
+- **Retention is enforced, not just offered.** `purgeExpiredAttempts()` runs
+  on every store hydrate as well as from the admin button, so expired face
+  attempt-audit rows cannot accumulate because nobody pressed it.
 
 - **No dead interactions.** A static audit of all 75 TSX files found zero
   buttons without a handler or submit context, zero empty/`console.log`
@@ -97,7 +112,8 @@ PostgreSQL API is the next phase; the code is structured so only the
    function signatures — the UI already calls through `update()` /
    selectors, so the seam is single-point.
 3. Re-implement every `permissions.ts` check as route middleware.
-4. Swap `hashPassword` for argon2id; issue real sessions.
+4. Swap the PBKDF2 verifiers in `store/credentials.ts` for argon2id; issue
+   real sessions.
 5. Move face comparison server-side; encrypt templates with KMS keys; delete
    the client-side decode path entirely.
 6. Replace the simulated BLE probe with the native scanner (the `BleProbe`

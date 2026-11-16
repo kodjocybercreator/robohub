@@ -15,7 +15,6 @@ import { Logo } from '@/components/ui/Logo'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Field, Input } from '@/components/ui/Form'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
 import {
@@ -23,6 +22,7 @@ import {
   runVerification,
   type BleProbe,
   type VerificationCheck,
+  type VerificationOutcome,
 } from '@/services/attendance'
 import {
   advanceCheckIn,
@@ -72,6 +72,8 @@ export default function AttendPage() {
   const [tokenError, setTokenError] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>('identity')
   const [universityId, setUniversityId] = useState('')
+  const [pin, setPin] = useState('')
+  const [pinError, setPinError] = useState('')
   const [ble, setBle] = useState<BleProbe | null>(null)
   const [scanning, setScanning] = useState(false)
   const [record, setRecord] = useState<AttendanceRecord | null>(null)
@@ -109,10 +111,24 @@ export default function AttendPage() {
     alternativeRequested || Boolean(checkIn?.alternativeRequestedAt)
   const faceDone = checkIn?.stage === 'identity' || checkIn?.stage === 'confirmed'
 
-  const outcome = useMemo(() => {
-    if (!session || !universityId.trim()) return null
-    return runVerification(db, { token, universityId, ble })
-  }, [db, token, universityId, ble, session])
+  /*
+   * The checklist is produced by the service, which now verifies the PIN
+   * asynchronously, so it is state rather than a synchronous memo.
+   */
+  const [outcome, setOutcome] = useState<VerificationOutcome | null>(null)
+  useEffect(() => {
+    if (!session || !universityId.trim()) {
+      setOutcome(null)
+      return
+    }
+    let cancelled = false
+    void runVerification(db, { token, universityId, ble, pin }).then((next) => {
+      if (!cancelled) setOutcome(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [db, token, universityId, ble, pin, session])
 
   const checks: VerificationCheck[] = outcome?.checks ?? []
   const failedCheck = checks.find((c) => c.status === 'fail')
@@ -168,11 +184,27 @@ export default function AttendPage() {
   }
 
   /* ---------------- Step 1: identity ---------------- */
-  function submitIdentity(e: React.FormEvent) {
+  async function submitIdentity(e: React.FormEvent) {
     e.preventDefault()
-    if (!outcome) return
-    if (outcome.checks.some((c) => c.status === 'fail' && ['identity', 'enrolment', 'duplicate', 'window', 'token'].includes(c.id))) {
-      const reason = outcome.reason ?? 'We could not verify your details.'
+    setPinError('')
+    if (!universityId.trim()) return
+    if (!pin.trim()) {
+      setPinError('Enter the PIN that belongs to this University ID.')
+      return
+    }
+
+    // Re-run against fresh state rather than the debounced checklist render.
+    const fresh = await runVerification(db, { token, universityId, ble, pin })
+    setOutcome(fresh)
+
+    const credentialFail = fresh.checks.find((c) => c.id === 'credential' && c.status === 'fail')
+    if (credentialFail) {
+      setPinError(credentialFail.detail)
+      return
+    }
+
+    if (fresh.checks.some((c) => c.status === 'fail' && ['identity', 'enrolment', 'duplicate', 'window', 'token'].includes(c.id))) {
+      const reason = fresh.reason ?? 'We could not verify your details.'
       if (student) {
         try {
           update((d) =>
@@ -351,15 +383,20 @@ export default function AttendPage() {
   }
 
   /* ---------------- Step 4: confirm ---------------- */
-  function confirm() {
+  async function confirm() {
     if (!readyToConfirm || !outcome) return
     setBusy(true)
     try {
-      const created = update((d) =>
+      const created = await update((d) =>
         recordAttendance(
           d,
-          { token, universityId, ble },
-          { id: session!.id, role: 'student', name: 'Student check-in' },
+          { token, universityId, ble, pin },
+          // The audit row must name the student, not the session.
+          {
+            id: outcome.studentId ?? student?.id ?? 'guest',
+            role: 'student',
+            name: student?.fullName ?? 'Student check-in',
+          },
         ),
       )
       setRecord(created)
@@ -440,6 +477,8 @@ export default function AttendPage() {
               onClick={() => {
                 setPhase('identity')
                 setBle(null)
+                setPin('')
+                setPinError('')
                 setFailure('')
                 setFaceDecision(null)
                 setConsentAccepted(false)
@@ -481,7 +520,6 @@ export default function AttendPage() {
             <Badge tone={session.status === 'active' ? 'success' : 'warning'}>
               {session.status === 'active' ? 'Session live' : session.status}
             </Badge>
-            <DemoBadge />
           </div>
           <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-ink">
             {course?.title}
@@ -548,8 +586,8 @@ export default function AttendPage() {
             <div className="rounded-xl border border-line bg-cream p-4">
               <p className="flex items-start gap-2.5 text-sm leading-relaxed text-muted">
                 <IdCard className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
-                Enter your University ID. No PIN is needed — the QR code and the classroom
-                beacon already limit this request to one live session.
+                Enter your University ID and PIN. The PIN proves this account is yours —
+                the QR code and classroom beacon only prove you are in the room.
               </p>
             </div>
 
@@ -573,9 +611,35 @@ export default function AttendPage() {
                   className="h-13 text-base uppercase tracking-wide"
                 />
               </Field>
+
+              <div className="mt-4">
+                <Field
+                  label="PIN"
+                  htmlFor="a-pin"
+                  required
+                  hint="The 4+ digit PIN you set when you activated your account"
+                  error={pinError}
+                >
+                  <Input
+                    id="a-pin"
+                    type="password"
+                    inputMode="numeric"
+                    value={pin}
+                    onChange={(e) => {
+                      setPin(e.target.value.replace(/\D/g, '').slice(0, 12))
+                      setPinError('')
+                    }}
+                    placeholder="••••"
+                    autoComplete="current-password"
+                    required
+                    className="tabular tracking-[0.3em]"
+                  />
+                </Field>
+              </div>
             </div>
 
-            {outcome && failedCheck && (
+            {/* A credential failure is already shown inline on the PIN field. */}
+            {outcome && failedCheck && failedCheck.id !== 'credential' && (
               <div
                 className="mt-4 rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
                 role="alert"
@@ -584,7 +648,13 @@ export default function AttendPage() {
               </div>
             )}
 
-            <Button type="submit" size="lg" block className="mt-6" disabled={!universityId.trim()}>
+            <Button
+              type="submit"
+              size="lg"
+              block
+              className="mt-6"
+              disabled={!universityId.trim() || !pin.trim()}
+            >
               Continue
             </Button>
           </motion.form>
@@ -660,8 +730,7 @@ export default function AttendPage() {
             </div>
 
             <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
-              Web preview build — the native mobile app performs the real Bluetooth scan; this
-              screen reproduces the same result shape from the registered beacon.
+              Stay within range of the classroom beacon until the scan completes.
             </p>
 
             {ble?.detected && (
@@ -759,7 +828,7 @@ export default function AttendPage() {
 
             <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
               {enrolled
-                ? 'Your template never leaves this device in the web preview build.'
+                ? 'Your facial template is encrypted and used only to verify you.'
                 : 'Your face becomes an encrypted template — not a photograph. You can delete it any time from your profile.'}
             </p>
           </motion.div>

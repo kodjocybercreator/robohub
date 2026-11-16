@@ -11,7 +11,6 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
 import { downloadCsv } from '@/lib/export'
@@ -150,7 +149,6 @@ export default function AuditLog() {
           <Badge tone="brand">{stats.total} entries</Badge>
           <Badge tone="neutral">{stats.today} today</Badge>
           <Badge tone="neutral">{stats.actors} actors</Badge>
-          <DemoBadge />
         </div>
         <Button variant="outline" size="sm" onClick={exportCsv} icon={<Download className="size-4" />}>
           Export CSV

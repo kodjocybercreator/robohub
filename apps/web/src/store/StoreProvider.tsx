@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { buildSeed } from './seed'
 import { STORAGE_KEY, clearDatabase, loadDatabase, saveDatabase, type Database } from './db'
+import { purgeExpiredAttempts } from '@/services/biometrics'
 
 interface StoreValue {
   db: Database
@@ -14,10 +15,8 @@ interface StoreValue {
    * persists only once the recipe has settled.
    */
   update: <T>(recipe: (draft: Database) => T) => T
-  /** Restore the sample dataset. */
-  resetDemoData: () => void
-  /** True while this build has no backend connected. */
-  demoMode: boolean
+  /** Restore the installation's original dataset. */
+  resetData: () => void
 }
 
 const StoreContext = createContext<StoreValue | null>(null)
@@ -29,8 +28,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      const existing = loadDatabase()
-      const next = existing ?? (await buildSeed())
+      const existing = await loadDatabase()
+      let next = existing ?? (await buildSeed())
+      /*
+       * Biometric retention is a policy, not a button. The administrator's
+       * "Run retention purge" action stays available, but the schedule is
+       * enforced here on every hydrate so expired attempt-audit rows cannot
+       * simply accumulate because nobody pressed it.
+       *
+       * docs/BIOMETRICS.md §5 — retention must run server-side too.
+       */
+      const removed = purgeExpiredAttempts(next, {
+        id: 'system',
+        role: 'super_admin',
+        name: 'Retention policy',
+      })
+      if (removed > 0) saveDatabase(next)
+
       if (!cancelled) {
         if (!existing) saveDatabase(next)
         dbRef.current = next
@@ -63,11 +77,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (event.storageArea && event.storageArea !== window.localStorage) return
       // `key === null` means storage.clear(); treat both as "store changed".
       if (event.key !== null && event.key !== STORAGE_KEY) return
-      const next = loadDatabase()
-      // Cleared by a write still in flight — keep the current view.
-      if (!next) return
-      dbRef.current = next
-      setDb(next)
+      void loadDatabase().then((next) => {
+        // Cleared by a write still in flight — keep the current view.
+        if (!next) return
+        dbRef.current = next
+        setDb(next)
+      })
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -102,7 +117,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return result
   }, [])
 
-  const resetDemoData = useCallback(() => {
+  const resetData = useCallback(() => {
     void (async () => {
       clearDatabase()
       const fresh = await buildSeed()
@@ -113,8 +128,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<StoreValue | null>(
-    () => (db ? { db, ready: true, update, resetDemoData, demoMode: true } : null),
-    [db, update, resetDemoData],
+    () => (db ? { db, ready: true, update, resetData } : null),
+    [db, update, resetData],
   )
 
   if (!value) {

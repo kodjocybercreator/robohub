@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input, Select } from '@/components/ui/Form'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -227,7 +226,6 @@ export default function AcademicYear() {
         <div className="flex flex-wrap gap-2">
           <Badge tone="brand">{stats.years} years</Badge>
           <Badge tone="neutral">{stats.semesters} semesters</Badge>
-          <DemoBadge />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => openSemester()} icon={<Layers className="size-4" />}>

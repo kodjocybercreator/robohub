@@ -156,7 +156,14 @@ export async function decodeTemplate(
     }
 
     if (bytes.length !== DESCRIPTOR_LENGTH * 4) return null
-    return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice()
+    /*
+     * The view length is in ELEMENTS (floats), not bytes. Passing
+     * bytes.byteLength here overruns the 512-byte buffer and throws, which
+     * the catch below turns into `null` — i.e. every verification would
+     * report "stored face data could not be read". Keep it as
+     * DESCRIPTOR_LENGTH, which is exactly bytes.length / 4 here.
+     */
+    return new Float32Array(bytes.buffer, bytes.byteOffset, DESCRIPTOR_LENGTH).slice()
   } catch {
     return null
   }

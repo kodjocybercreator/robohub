@@ -10,8 +10,8 @@ import { cn } from '@/lib/cn'
  * The logo must never be redesigned, recoloured, cropped or recreated —
  * the image is rendered exactly as supplied (1080 × 616 lockup with the
  * LEARN · BUILD · INNOVATE · INSPIRE tagline).
- * If the asset is ever absent we render an explicitly labelled placeholder
- * — we do not invent an official mark.
+ * If the asset is ever absent we render a wordmark fallback — we do not
+ * invent an official mark.
  */
 export const LOGO_SRC = '/logo/robohub-logo.jpg'
 
@@ -69,8 +69,8 @@ export function Logo({ variant = 'light', size = 'md', className, alt = 'ROBOHUB
 }
 
 /**
- * Temporary placeholder — wordmark only, no invented iconography.
- * Clearly identified as pending so nobody mistakes it for the real asset.
+ * Wordmark fallback — used only if the logo asset fails to load.
+ * No invented iconography.
  */
 function LogoPlaceholder({
   variant,
@@ -91,7 +91,6 @@ function LogoPlaceholder({
         variant === 'dark' && 'rounded-lg bg-cream px-3 py-2',
         className,
       )}
-      title="Official ROBOHUB logo pending — placeholder shown"
     >
       <span
         className={cn('font-display font-extrabold tracking-tight text-ink', wordSize)}
@@ -100,7 +99,7 @@ function LogoPlaceholder({
         <span className="ml-0.5 block h-0.5 w-10 bg-brand" aria-hidden="true" />
       </span>
       <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted">
-        Logo placeholder
+        Learn · Build · Innovate · Inspire
       </span>
     </span>
   )

@@ -8,7 +8,6 @@ import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -234,7 +233,6 @@ export default function Classrooms() {
         <div className="flex flex-wrap gap-2">
           <Badge tone="brand">{stats.rooms} rooms</Badge>
           <Badge tone="neutral">{stats.buildings} buildings</Badge>
-          <DemoBadge />
         </div>
         <Button onClick={openCreate} icon={<Plus className="size-4" />}>
           Add room

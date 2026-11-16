@@ -20,7 +20,8 @@ import { Field, FormError, Input } from '@/components/ui/Form'
 import { useAuth, useCurrentUser } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
-import { hashPassword, uid } from '@/store/db'
+import { uid } from '@/store/db'
+import { createSecret, verifySecret } from '@/store/credentials'
 import {
   deleteFaceTemplate,
   faceEnrolmentFor,
@@ -37,7 +38,7 @@ import type { Role } from '@/store/types'
 export default function ProfilePage() {
   const { session } = useAuth()
   const { user, student, lecturer } = useCurrentUser()
-  const { db, update, resetDemoData } = useStore()
+  const { db, update, resetData } = useStore()
   const toast = useToast()
 
   const [current, setCurrent] = useState('')
@@ -76,15 +77,21 @@ export default function ProfilePage() {
     setBusy(true)
     try {
       if (isStudent && student) {
-        if (student.pin !== current.trim()) throw new Error('Your current PIN is incorrect.')
-        const passwordHash = await hashPassword(next.trim(), student.universityId)
+        if (!(await verifySecret(current.trim(), student.pinSalt, student.pinHash))) {
+          throw new Error('Your current PIN is incorrect.')
+        }
+        const verifier = await createSecret(next.trim())
         update((d) => {
           const target = d.students.find((s) => s.id === student.id)
           if (!target) return
-          target.pin = next.trim()
+          target.pinHash = verifier.hash
+          target.pinSalt = verifier.salt
           target.pinSet = true
           const account = d.users.find((u) => u.id === target.userId)
-          if (account) account.passwordHash = passwordHash
+          if (account) {
+            account.passwordHash = verifier.hash
+            account.passwordSalt = verifier.salt
+          }
           d.audit.unshift({
             id: uid('aud'),
             actorId: session.userId,
@@ -99,13 +106,15 @@ export default function ProfilePage() {
         })
         toast.success('PIN updated', 'Use your new PIN the next time you sign in.')
       } else {
-        const digest = await hashPassword(current, 'robohub-demo-salt')
-        if (digest !== user?.passwordHash) throw new Error('Your current password is incorrect.')
-        const passwordHash = await hashPassword(next, 'robohub-demo-salt')
+        if (!user || !(await verifySecret(current, user.passwordSalt, user.passwordHash))) {
+          throw new Error('Your current password is incorrect.')
+        }
+        const verifier = await createSecret(next)
         update((d) => {
           const account = d.users.find((u) => u.id === session.userId)
           if (!account) return
-          account.passwordHash = passwordHash
+          account.passwordHash = verifier.hash
+          account.passwordSalt = verifier.salt
           d.audit.unshift({
             id: uid('aud'),
             actorId: session.userId,
@@ -247,8 +256,9 @@ export default function ProfilePage() {
                 </div>
 
                 <p className="rounded-lg bg-cream px-3.5 py-2.5 text-xs leading-relaxed text-muted">
-                  Hashing uses a salted digest as a stand-in while the backend is deferred. The
-                  Express API will switch this to argon2 — see the backend deferral notes.
+                  Your PIN is stored as a PBKDF2-SHA256 verifier with a salt unique to your
+                  account — never in clear text. The Express API will switch this to argon2id
+                  with a server-side pepper — see the backend deferral notes.
                 </p>
               </form>
             </CardBody>
@@ -363,7 +373,7 @@ export default function ProfilePage() {
         </Card>
 
         <Card>
-          <CardHeader title="Your data" description="This build stores everything in your browser" />
+          <CardHeader title="Your data" description="Notifications and the data held on this device" />
           <CardBody className="space-y-3">
             <div className="flex items-start gap-3 text-sm text-muted">
               <Mail className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
@@ -377,17 +387,17 @@ export default function ProfilePage() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  if (!window.confirm('Reset all demo data to the original sample dataset?')) return
-                  resetDemoData()
-                  toast.info('Demo data restored')
+                  if (!window.confirm('Reset all data to the original dataset? This cannot be undone.')) return
+                  resetData()
+                  toast.info('Data reset')
                 }}
                 icon={<RefreshCw className="size-4" />}
               >
-                Reset demo data
+                Reset data
               </Button>
               <span className="inline-flex items-center gap-1.5 px-1 text-xs text-muted">
                 <UserIcon className="size-3.5" aria-hidden="true" />
-                Stored locally on this device only
+                Stored on this device
               </span>
             </div>
           </CardBody>

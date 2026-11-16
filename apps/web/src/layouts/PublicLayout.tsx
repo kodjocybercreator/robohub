@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, X, ArrowRight } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
@@ -197,8 +197,14 @@ export function PublicLayout({ children }: { children?: React.ReactNode }) {
         </AnimatePresence>
       </header>
 
+      {/*
+       * Layout route: App.tsx mounts <PublicLayout /> as the element of a
+       * parent route with nested children, so those pages arrive through
+       * <Outlet />. `children` is kept for direct use, but the Outlet
+       * fallback is what actually renders the public pages.
+       */}
       <main id="main" className="flex-1">
-        {children}
+        {children ?? <Outlet />}
       </main>
 
       <SiteFooter />

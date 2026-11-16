@@ -293,7 +293,7 @@ export function FaceScanner({
           Face engine could not load
         </h3>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-          The verification models failed to download from this build. Check your connection and
+          The verification models failed to load. Check your connection and
           retry — or ask your lecturer for an assisted identity check.
         </p>
         <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
@@ -516,9 +516,9 @@ export function FaceScanner({
 
       <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
         <Fingerprint className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        Web preview build — samples are processed on this device by the same face engine the
-        native app uses; nothing is uploaded while the backend is deferred. Liveness is a blink
-        check and is not foolproof; see docs/BIOMETRICS.md.
+        Samples are processed on this device by the face engine and reduced to an encrypted
+        template — no photograph or video is stored. Liveness is a blink check and is not
+        foolproof; see docs/BIOMETRICS.md.
       </p>
     </div>
   )

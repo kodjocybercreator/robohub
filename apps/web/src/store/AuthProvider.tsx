@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { hashPassword } from './db'
+import { createSecret, isCurrentHash, verifySecret } from './credentials'
 import { can as canDo, type Permission } from './permissions'
 import { useStore } from './StoreProvider'
 import type { Lecturer, Role, Student, User } from './types'
@@ -53,9 +53,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const genericError = new AuthError('Those details do not match an active account.')
 
       if (!user || user.status !== 'active') throw genericError
+      if (!(await verifySecret(password, user.passwordSalt, user.passwordHash))) {
+        throw genericError
+      }
 
-      const digest = await hashPassword(password, 'robohub-demo-salt')
-      if (digest !== user.passwordHash) throw genericError
+      /*
+       * Credentials created before v3 were digested with one shared salt.
+       * A successful sign-in is the only moment the clear text is available,
+       * so that is when they are re-hashed with a per-account salt.
+       */
+      const upgrade = isCurrentHash(user.passwordHash) ? null : await createSecret(password)
 
       let lecturerId: string | undefined
       if (user.role === 'lecturer' || user.role === 'super_admin' || user.role === 'admin') {
@@ -64,7 +71,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       update((draft) => {
         const target = draft.users.find((u) => u.id === user.id)
-        if (target) target.lastLoginAt = new Date().toISOString()
+        if (!target) return
+        target.lastLoginAt = new Date().toISOString()
+        if (upgrade) {
+          target.passwordHash = upgrade.hash
+          target.passwordSalt = upgrade.salt
+        }
       })
 
       persist({
@@ -85,7 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const genericError = new AuthError('University ID or PIN is incorrect.')
 
       if (!student || !student.pinSet || student.status !== 'active') throw genericError
-      if (student.pin !== pin.trim()) throw genericError
+      if (!(await verifySecret(pin.trim(), student.pinSalt, student.pinHash))) {
+        throw genericError
+      }
 
       persist({
         userId: student.userId ?? student.id,
@@ -121,18 +135,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const userId = `usr_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
-      const passwordHash = await hashPassword(pin, student.universityId)
+      // One verifier per account, never a shared salt.
+      const verifier = await createSecret(pin.trim())
 
       update((draft) => {
         const target = draft.students.find((s) => s.id === student.id)
         if (!target) return
         target.pinSet = true
-        target.pin = pin.trim()
+        target.pinHash = verifier.hash
+        target.pinSalt = verifier.salt
         target.userId = userId
         draft.users.push({
           id: userId,
           email: student.universityEmail,
-          passwordHash,
+          passwordHash: verifier.hash,
+          passwordSalt: verifier.salt,
           role: 'student' as Role,
           status: 'active',
           displayName: student.fullName,

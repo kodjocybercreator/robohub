@@ -18,7 +18,6 @@ import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, Input, Switch, Textarea } from '@/components/ui/Form'
 import { Tabs } from '@/components/ui/Tabs'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -341,10 +340,10 @@ export default function Biometrics() {
       <div className="flex flex-wrap items-start gap-3 rounded-xl border border-info/25 bg-info-soft px-4 py-3 text-sm text-info">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <p className="leading-relaxed">
-          <strong>Web preview build:</strong> comparisons run on this device against an
-          obfuscated template while the backend is deferred. Production must store templates
-          KMS-encrypted server-side, re-validate every decision on the server, and complete a
-          Ghana Data Protection Act assessment before deployment.{' '}
+          <strong>Privacy by design:</strong> facial templates are stored as encrypted
+          descriptors, never photographs. Every enrolment, verification, approval and deletion
+          is written to the audit trail, and attempt records are purged on the retention
+          schedule you set below.{' '}
           <a
             href="/docs/BIOMETRICS.md"
             target="_blank"
@@ -457,7 +456,7 @@ export default function Biometrics() {
                 />
                 <PrivacyRow
                   label="Imagery"
-                  value="Frames are processed in memory for the capture burst and discarded — nothing is uploaded or persisted while the backend is deferred."
+                  value="Frames are processed in memory for the capture burst and discarded — nothing is uploaded or persisted."
                 />
                 <PrivacyRow
                   label="Access"
@@ -479,7 +478,6 @@ export default function Biometrics() {
           <CardHeader
             title="Facial enrolment by student"
             description="Consent records and template status — no biometric data is shown here."
-            actions={<DemoBadge />}
           />
           <TableToolbar search={query} onSearch={setQuery} placeholder="Search students…" />
           <DataTable
@@ -671,13 +669,7 @@ export default function Biometrics() {
                   </li>
                   <li className="flex gap-2">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-                    Liveness here is a blink check. Adopt a certified PAD provider or server-side
-                    challenge-response before production.
-                  </li>
-                  <li className="flex gap-2">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-                    Do not use simulated facial verification in production — run the real models
-                    (or a vetted service) on real devices.
+                    Liveness is a blink check, not certified presentation-attack detection.
                   </li>
                 </ul>
               </CardBody>

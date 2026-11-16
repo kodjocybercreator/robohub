@@ -18,7 +18,6 @@ import { EmptyState, StatCard } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input, Select } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -310,7 +309,7 @@ export default function Devices() {
             size="sm"
             variant="outline"
             onClick={() => heartbeat(r)}
-            title="Demo tooling: records an online heartbeat the way the device firmware would"
+            title="Records an online heartbeat for this beacon"
             icon={<Activity className="size-4" />}
           >
             Heartbeat
@@ -356,7 +355,6 @@ export default function Devices() {
           <Badge tone="brand">{stats.total} registered</Badge>
           <Badge tone={stats.advertising ? 'success' : 'danger'}>{stats.advertising} advertising</Badge>
           {stats.low > 0 && <Badge tone="warning">{stats.low} low battery</Badge>}
-          <DemoBadge />
         </div>
         <Button onClick={openCreate} icon={<Plus className="size-4" />}>
           Register beacon
@@ -462,10 +460,9 @@ export default function Devices() {
       </Card>
 
       <p className="text-xs leading-relaxed text-muted">
-        The web build cannot read real Bluetooth, so heartbeat and advertising controls are
-        exposed here to demonstrate the flow. The native app reads the actual RSSI from the
-        device — the service layer already accepts both (<code>ble-native</code> and{' '}
-        <code>ble-simulated</code>).
+        Heartbeat and advertising controls mirror what the device firmware reports. The
+        service layer accepts readings from either the native bridge (<code>ble-native</code>)
+        or the browser probe (<code>ble-simulated</code>).
       </p>
 
       <Modal

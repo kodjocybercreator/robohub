@@ -120,7 +120,7 @@ query selects; only `services/biometrics.ts` reads it, and only to compare.
 | Data | Retention | Mechanism |
 |---|---|---|
 | Biometric template | Until the student withdraws consent, re-registers, or the account is removed | Explicit delete (student or admin), audited |
-| Attempt audit rows (`faceAttempts`) | **90 days** default (configurable 7–3650) | `purgeExpiredAttempts()` — automatic policy + manual "Run retention purge" in admin |
+| Attempt audit rows (`faceAttempts`) | **90 days** default (configurable 7–3650) | `purgeExpiredAttempts()` — runs automatically on every store hydrate (in `StoreProvider`) **and** on demand from "Run retention purge" in admin |
 | Check-in stage rows (`checkIns`) | Life of the session record | Follows session/record retention |
 | Camera frames | Never persisted | In-memory only, discarded after the burst |
 
@@ -134,6 +134,12 @@ and the policy in force.
 | Role | Facial data visible |
 |---|---|
 | Student | Own status, consent record, dates; can register, replace and delete own template |
+
+> **Credential gate:** attendance also requires the student's PIN (PBKDF2
+> verifier, per-student salt). A University ID alone never proves identity —
+> IDs appear on class lists. The documented staff-assisted path satisfies the
+> same gate, because a lecturer confirming the student in person is a stronger
+> proof than a typed PIN.
 | Lecturer | Pass/fail **stage badges only** in the live table; can approve assisted checks |
 | Administrator | Coverage stats, consent metadata, attempt audit (outcome/score/reason), policy — **no templates, no imagery, no bulk export** |
 | Anyone | Nothing template-shaped, anywhere, ever |

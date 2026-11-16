@@ -18,7 +18,6 @@ import { EmptyState, StatCard, Avatar } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input, Select } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -340,7 +339,6 @@ export default function Students() {
           <Badge tone="brand">{stats.total} on record</Badge>
           <Badge tone="success">{stats.activated} activated</Badge>
           {stats.suspended > 0 && <Badge tone="danger">{stats.suspended} suspended</Badge>}
-          <DemoBadge />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={exportCsv} icon={<Download className="size-4" />}>
@@ -595,7 +593,8 @@ export default function Students() {
             className="rounded-lg bg-cream px-3.5 py-2.5 text-xs leading-relaxed text-muted"
           >
             This action is audited with your name, the student record and the time. The PIN is
-            stored as a salted digest — the backend will move to argon2 when the API lands.
+            stored as a PBKDF2-SHA256 verifier with a per-student salt — never in clear text.
+            The backend will move to argon2id when the API lands.
           </motion.div>
         </form>
       </Modal>

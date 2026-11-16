@@ -1,0 +1,9 @@
+# Files the Vercel CLI must not upload.
+# The build runs on Vercel, so local build output is never needed.
+node_modules
+dist
+dist-ssr
+.vercel
+*.local
+logs
+*.log

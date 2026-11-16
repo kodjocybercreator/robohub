@@ -8,12 +8,11 @@ import {
   UserCog,
   Users,
 } from 'lucide-react'
-import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { Card, CardHeader } from '@/components/ui/Card'
 import { DataTable, type Column } from '@/components/ui/Table'
 import { Badge, StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { StatCard, Avatar, EmptyState } from '@/components/ui/Feedback'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -293,7 +292,6 @@ export default function Roles() {
           <Badge tone="brand">{stats.total} accounts</Badge>
           <Badge tone="success">{stats.active} active</Badge>
           {stats.suspended > 0 && <Badge tone="danger">{stats.suspended} suspended</Badge>}
-          <DemoBadge />
         </div>
       </div>
 
@@ -389,11 +387,6 @@ export default function Roles() {
         </div>
       </Card>
 
-      <CardBody className="rounded-xl border border-warning/30 bg-warning-soft px-5 py-4 text-sm leading-relaxed text-warning">
-        <strong className="font-semibold">Client-side only:</strong> this matrix controls what the
-        interface renders and what the service layer accepts in this preview. Hiding a button is
-        never authorisation — every check must be repeated by the API.
-      </CardBody>
     </div>
   )
 }

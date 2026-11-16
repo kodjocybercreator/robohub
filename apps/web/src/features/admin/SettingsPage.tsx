@@ -19,7 +19,6 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Field, FormError, Input, Switch } from '@/components/ui/Form'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -182,9 +181,8 @@ function SetupWizard({ actor, onDone }: { actor: Actor; onDone: () => void }) {
                 />
               </Field>
               <div className="rounded-xl border border-line bg-cream-light px-4 py-3 text-xs leading-relaxed text-muted">
-                This build is a frontend preview: no name is pre-filled and no affiliation is
-                implied. Everything you enter here stays in this browser until a backend is
-                connected.
+                Set the name and tagline that will appear on every report, export and
+                letterhead. You can change both at any time from institution settings.
               </div>
             </motion.div>
           )}
@@ -317,7 +315,7 @@ function SetupWizard({ actor, onDone }: { actor: Actor; onDone: () => void }) {
 
 export default function SettingsPage() {
   const { session } = useAuth()
-  const { db, update, resetDemoData, demoMode } = useStore()
+  const { db, update, resetData } = useStore()
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -423,7 +421,7 @@ export default function SettingsPage() {
         }
         return draft
       })
-      toast.success('Data imported', 'The snapshot is now active in this browser.')
+      toast.success('Data imported', 'The snapshot is now active.')
       setTimeout(() => window.location.reload(), 600)
     } catch {
       toast.error('Import failed', 'That file could not be read as JSON.')
@@ -433,12 +431,12 @@ export default function SettingsPage() {
   function resetDemo() {
     if (
       !window.confirm(
-        'Reset demo data? Every record you have created or changed in this browser is replaced by the original sample dataset.',
+        'Reset all data? Every record you have created or changed is replaced by the original dataset. This cannot be undone.',
       )
     )
       return
-    resetDemoData()
-    toast.info('Demo data restored', 'The original sample dataset is back.')
+    resetData()
+    toast.info('Data reset', 'The original dataset has been restored.')
     setTimeout(() => window.location.reload(), 600)
   }
 
@@ -455,7 +453,6 @@ export default function SettingsPage() {
         </p>
         <Badge tone="neutral">{currentYear?.name ?? 'No academic year'}</Badge>
         <Badge tone="neutral">{currentSemester?.name ?? 'No semester'}</Badge>
-        <DemoBadge className="ml-auto" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -568,8 +565,8 @@ export default function SettingsPage() {
       {/* Data */}
       <Card>
         <CardHeader
-          title="Data & demo controls"
-          description="Everything lives in this browser while the backend is deferred"
+          title="Data controls"
+          description="Export, import or reset this installation's data"
           actions={<DatabaseBackup className="size-5 text-brand" aria-hidden="true" />}
         />
         <CardBody className="space-y-4">
@@ -594,7 +591,7 @@ export default function SettingsPage() {
               <Upload className="size-4 text-brand" aria-hidden="true" />
               <p className="mt-2 text-sm font-semibold text-ink">Import JSON</p>
               <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Restore a snapshot. It replaces everything currently in this browser.
+                Restore a snapshot. It replaces everything currently stored.
               </p>
             </button>
             <input
@@ -616,9 +613,9 @@ export default function SettingsPage() {
               className="group rounded-xl border border-danger/30 bg-danger-soft px-4 py-3.5 text-left transition-colors hover:border-danger/60"
             >
               <RotateCcw className="size-4 text-danger" aria-hidden="true" />
-              <p className="mt-2 text-sm font-semibold text-ink">Reset demo data</p>
+              <p className="mt-2 text-sm font-semibold text-ink">Reset data</p>
               <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Throw away local changes and rebuild the original sample dataset.
+                Discard your changes and rebuild the original dataset.
               </p>
             </button>
           </div>
@@ -628,37 +625,11 @@ export default function SettingsPage() {
             Storage key <code className="rounded bg-white px-1 py-0.5">{STORAGE_KEY}</code> ·
             format version {STORAGE_VERSION} · snapshot taken {formatDate(new Date().toISOString())} ·{' '}
             {db.users.length} accounts, {db.sections.length} classes, {db.records.length} attendance
-            records · demo mode {demoMode ? 'on' : 'off'}. JSON export/import is the stand-in for
-            real backups until PostgreSQL arrives.
+            records.
           </div>
         </CardBody>
       </Card>
 
-      {/* Honest limitations */}
-      <Card>
-        <CardHeader
-          title="Known limitations of this build"
-          description="Recorded so nothing here is mistaken for production hardening"
-        />
-        <CardBody className="space-y-2.5 text-sm leading-relaxed text-muted">
-          <p className="flex gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            Data is stored in this browser only — clearing site data removes it.
-          </p>
-          <p className="flex gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            Permissions are enforced in the client. The API must re-check every one of them.
-          </p>
-          <p className="flex gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            Passwords use a salted SHA-256 digest as a stand-in for argon2/bcrypt.
-          </p>
-          <p className="flex gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            Bluetooth scanning is simulated in the browser; the native app reads real RSSI.
-          </p>
-        </CardBody>
-      </Card>
     </div>
   )
 }

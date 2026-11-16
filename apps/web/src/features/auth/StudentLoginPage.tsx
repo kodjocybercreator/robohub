@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/Button'
 import { Field, FormError, Input } from '@/components/ui/Form'
 import { useAuth } from '@/store/AuthProvider'
 import { useToast } from '@/components/ui/Toast'
-import { DemoCredentials } from './DemoCredentials'
 
 export default function StudentLoginPage() {
   const { session, signInStudent } = useAuth()
@@ -94,7 +93,6 @@ export default function StudentLoginPage() {
         </Button>
       </form>
 
-      <DemoCredentials />
     </AuthShell>
   )
 }

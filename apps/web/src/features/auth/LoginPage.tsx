@@ -7,7 +7,6 @@ import { Field, FormError, Input } from '@/components/ui/Form'
 import { useAuth } from '@/store/AuthProvider'
 import { useToast } from '@/components/ui/Toast'
 import { useStore } from '@/store/StoreProvider'
-import { DemoCredentials } from './DemoCredentials'
 
 export default function LoginPage() {
   const { session, signInStaff, can } = useAuth()
@@ -104,7 +103,6 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <DemoCredentials />
     </AuthShell>
   )
 }

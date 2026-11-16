@@ -12,7 +12,6 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
-import { DemoBadge } from '@/components/ui/DemoBadge'
 import { Badge } from '@/components/ui/Badge'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
@@ -51,7 +50,7 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
   const navigate = useNavigate()
   const toast = useToast()
   const { session, signOut } = useAuth()
-  const { db, update, resetDemoData } = useStore()
+  const { db, update, resetData } = useStore()
 
   const accountRef = useRef<HTMLDivElement>(null)
   const notifRef = useRef<HTMLDivElement>(null)
@@ -143,7 +142,6 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
       </nav>
 
       <div className="border-t border-white/10 px-4 py-4">
-        <DemoBadge compact className="mb-3" />
         <p className="text-[10px] uppercase tracking-[0.16em] text-cream/60">
           Learn · Build · Innovate · Inspire
         </p>
@@ -219,7 +217,6 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
               )}
             </div>
 
-            <DemoBadge className="hidden sm:inline-flex" />
 
             {actions}
 
@@ -384,7 +381,7 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
                               'Reset all demo data to the original sample dataset? This cannot be undone.',
                             )
                           ) {
-                            resetDemoData()
+                            resetData()
                             toast.info('Demo data restored', 'The sample dataset has been reloaded.')
                           }
                         }}

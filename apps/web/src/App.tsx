@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { LandingPage } from '@/features/landing/LandingPage'
+import { ForbiddenPage } from '@/features/errors/ForbiddenPage'
 import { PageLoader } from '@/components/ui/PageLoader'
 
 /* Public */
@@ -65,29 +66,6 @@ function AnimatedRoutes() {
   )
 }
 
-function ForbiddenPage() {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="flex min-h-screen flex-col items-center justify-center bg-cream-light px-6 text-center"
-    >
-      <p className="font-display text-7xl font-extrabold text-brand">403</p>
-      <h1 className="mt-4 font-display text-2xl font-bold">You don't have access here</h1>
-      <p className="mt-2 max-w-md text-sm text-muted">
-        This area is restricted to authorised roles. If you believe this is a mistake,
-        contact your administrator.
-      </p>
-      <a
-        href="/"
-        className="mt-6 rounded-lg bg-ink px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-charcoal"
-      >
-        Return home
-      </a>
-    </motion.div>
-  )
-}
-
 export default function App() {
   return (
     <Suspense fallback={<PageLoader standalone />}>
@@ -96,4 +74,3 @@ export default function App() {
   )
 }
 
-export { Navigate }

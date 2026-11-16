@@ -1,4 +1,5 @@
-import { hashPassword, uid } from '@/store/db'
+import { createSecret } from '@/store/credentials'
+import { uid } from '@/store/db'
 import type {
   AcademicYear,
   Beacon,
@@ -109,8 +110,9 @@ export async function resetStudentPin(
   if (!student) throw new ServiceError('Student not found.')
   if (newPin.trim().length < 4) throw new ServiceError('PIN must be at least 4 digits.')
 
-  const passwordHash = await hashPassword(newPin.trim(), student.universityId)
-  student.pin = newPin.trim()
+  const verifier = await createSecret(newPin.trim())
+  student.pinHash = verifier.hash
+  student.pinSalt = verifier.salt
   student.pinSet = true
 
   let user = draft.users.find((u) => u.id === student.userId)
@@ -118,7 +120,8 @@ export async function resetStudentPin(
     user = {
       id: uid('usr'),
       email: student.universityEmail,
-      passwordHash,
+      passwordHash: verifier.hash,
+      passwordSalt: verifier.salt,
       role: 'student',
       status: 'active',
       displayName: student.fullName,
@@ -127,7 +130,8 @@ export async function resetStudentPin(
     draft.users.push(user)
     student.userId = user.id
   } else {
-    user.passwordHash = passwordHash
+    user.passwordHash = verifier.hash
+    user.passwordSalt = verifier.salt
   }
 
   logAudit(draft, {
@@ -165,11 +169,12 @@ export async function createLecturer(
     throw new ServiceError(`Staff ID ${input.staffId} is already registered.`)
   }
 
-  const passwordHash = await hashPassword(password, 'robohub-demo-salt')
+  const verifier = await createSecret(password)
   const user: User = {
     id: uid('usr'),
     email,
-    passwordHash,
+    passwordHash: verifier.hash,
+    passwordSalt: verifier.salt,
     role: 'lecturer',
     status: 'active',
     displayName: input.fullName.trim(),
