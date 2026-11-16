@@ -2,6 +2,8 @@
 
 **LEARN · BUILD · INNOVATE · INSPIRE**
 
+> **Live:** https://robohub-sooty.vercel.app
+
 A contactless, multi-layer attendance platform for tertiary institutions:
 students scan a session QR code, confirm their University ID, are located by an
 ESP32 BLE classroom beacon, prove their identity with a consented facial check,
