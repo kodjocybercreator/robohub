@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { recordAttendance, runVerification } from '@/services/attendance'
 import { advanceCheckIn, enrolFace } from '@/services/biometrics'
 import type { Actor } from '@/services/core'
+import { hardware } from '@/lib/hardware'
 import { goodBle, makeDatabase, presentRecord, TEST_PIN } from '@/test/fixtures'
 
 const studentActor: Actor = { id: 'stu_1', role: 'student', name: 'Kwesi Nkrumah' }
@@ -13,6 +14,15 @@ const base = {
   ble: goodBle,
 }
 
+/*
+ * The classroom ESP32 is not installed yet, so the face layer is gated off
+ * by default. Tests that exercise the camera layer opt in explicitly and
+ * this restores the real-world default after each one.
+ */
+afterEach(() => {
+  hardware.esp32Detected = false
+})
+
 describe('runVerification — attendance gates', () => {
   it('passes every gate with a valid token, roster place, beacon and PIN', async () => {
     const db = await makeDatabase()
@@ -21,6 +31,19 @@ describe('runVerification — attendance gates', () => {
     expect(outcome.ok).toBe(true)
     expect(outcome.sessionId).toBe('ses_1')
     expect(outcome.checks.every((c) => c.status === 'pass')).toBe(true)
+  })
+
+  it('reports the face layer as skipped while the ESP32 is offline', async () => {
+    expect(hardware.esp32Detected).toBe(false)
+    const db = await makeDatabase({ biometricEnabled: true })
+
+    const outcome = await runVerification(db, { ...base, pin: TEST_PIN })
+    const face = outcome.checks.find((c) => c.id === 'face')
+
+    expect(face?.status).toBe('pass')
+    expect(face?.detail).toMatch(/No ESP32 detected/i)
+    expect(outcome.checks.every((c) => c.status === 'pass')).toBe(true)
+    expect(outcome.ok).toBe(true)
   })
 
   it('refuses check-in without a PIN, even with a valid QR code', async () => {
@@ -115,6 +138,8 @@ describe('recordAttendance — the writing function', () => {
   })
 
   it('writes nothing when the facial layer has not been cleared', async () => {
+    // Hardware present, policy on: the face stage really is enforced.
+    hardware.esp32Detected = true
     const db = await makeDatabase({ biometricEnabled: true })
     const descriptor = new Float32Array(128).fill(0.25)
     await enrolFace(
@@ -130,6 +155,7 @@ describe('recordAttendance — the writing function', () => {
   })
 
   it('writes once the facial stage reaches identity', async () => {
+    hardware.esp32Detected = true
     const db = await makeDatabase({ biometricEnabled: true })
     const descriptor = new Float32Array(128).fill(0.25)
     await enrolFace(
@@ -143,5 +169,20 @@ describe('recordAttendance — the writing function', () => {
     expect(record.status).toBe('present')
     expect(record.faceVerification?.verified).toBe(true)
     expect(record.faceVerification?.method).toBe('face')
+  })
+
+  it('records attendance without a faceVerification while the ESP32 is offline', async () => {
+    expect(hardware.esp32Detected).toBe(false)
+    // The institution *wants* the face layer, but the hardware is missing:
+    // the record must be written with the face layer honestly absent, never
+    // faked as verified.
+    const db = await makeDatabase({ biometricEnabled: true })
+
+    const record = await recordAttendance(db, { ...base, pin: TEST_PIN }, studentActor)
+
+    expect(record.status).toBe('present')
+    expect(record.faceVerification).toBeUndefined()
+    expect(db.records).toHaveLength(1)
+    expect(db.checkIns[0]?.stage).toBe('confirmed')
   })
 })

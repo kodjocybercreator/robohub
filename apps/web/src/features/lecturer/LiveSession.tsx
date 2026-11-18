@@ -37,6 +37,7 @@ import type { CheckInStage } from '@/store/types'
 import { type Actor } from '@/services/core'
 import { attendanceUrl, sessionMessage, whatsappShare } from '@/lib/links'
 import { copyText, formatCountdown, formatDateTime, formatTime } from '@/lib/format'
+import { isFaceScanAvailable } from '@/lib/hardware'
 import { cn } from '@/lib/cn'
 
 /**
@@ -58,9 +59,13 @@ const STAGE_BADGES: Record<
 
 function StageBadge({ stage }: { stage: CheckInStage }) {
   const cfg = STAGE_BADGES[stage]
+  // With no ESP32 the face layer is skipped, so a face_pending row is not
+  // "pending a camera" — say what actually happens.
+  const label =
+    stage === 'face_pending' && !isFaceScanAvailable() ? 'Face Check Skipped' : cfg.label
   return (
     <Badge tone={cfg.tone} icon={<span aria-hidden="true">{cfg.dot}</span>}>
-      {cfg.label}
+      {label}
     </Badge>
   )
 }
@@ -326,8 +331,10 @@ export default function LiveSession() {
     if (!candidate) return toast.info('Everyone already checked in', 'No students remain to check in.')
     if (!bio.alternativeAllowed) {
       return toast.info(
-        'Face check required',
-        'Alternative verification is switched off — the student must scan their own face.',
+        isFaceScanAvailable() ? 'Face check required' : 'Assisted check unavailable',
+        isFaceScanAvailable()
+          ? 'Alternative verification is switched off — the student must scan their own face.'
+          : 'Alternative verification is switched off. No ESP32 is connected either, so the student can confirm their own check-in from the attendance page — no face scan is needed.',
       )
     }
     guard(

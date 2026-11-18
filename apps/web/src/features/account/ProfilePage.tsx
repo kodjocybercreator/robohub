@@ -28,6 +28,7 @@ import {
   isFaceEnrolled,
 } from '@/services/biometrics'
 import type { Role } from '@/store/types'
+import { isFaceScanAvailable } from '@/lib/hardware'
 
 /**
  * Shared account screen for every role.
@@ -276,7 +277,11 @@ export default function ProfilePage() {
           <Card>
             <CardHeader
               title="Facial identity"
-              description="The registered face that verifies you when you mark attendance."
+              description={
+                isFaceScanAvailable()
+                  ? 'The registered face that verifies you when you mark attendance.'
+                  : 'Face verification is paused until the classroom ESP32 device is connected.'
+              }
               actions={
                 enrolled ? (
                   <Badge tone="success" icon={<span aria-hidden="true">●</span>}>
@@ -298,9 +303,11 @@ export default function ProfilePage() {
                   <p className="text-sm leading-relaxed text-muted">
                     {enrolled
                       ? `Registered on ${faceEnrolment?.enrolledAt ? new Date(faceEnrolment.enrolledAt).toLocaleDateString('en-GB') : 'an earlier date'} under consent v${faceEnrolment?.consent.version ?? '—'}. Your template is encrypted, never shown to staff, and you can delete it at any time.`
-                      : db.settings.biometric.enabled
-                        ? 'You have not registered a face yet. Registration is a one-time consented step — without it, attendance asks your lecturer for an assisted identity check.'
-                        : 'Facial verification is switched off by your institution, so no facial data is collected.'}
+                      : !isFaceScanAvailable()
+                        ? 'Facial scanning is switched off until the classroom ESP32 device is connected, so no face is captured or stored right now. Attendance uses the QR code, PIN and classroom beacon checks.'
+                        : db.settings.biometric.enabled
+                          ? 'You have not registered a face yet. Registration is a one-time consented step — without it, attendance asks your lecturer for an assisted identity check.'
+                          : 'Facial verification is switched off by your institution, so no facial data is collected.'}
                   </p>
 
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -310,7 +317,7 @@ export default function ProfilePage() {
                       size="sm"
                       icon={<ScanFace className="size-4" />}
                     >
-                      {enrolled ? 'Manage my face' : 'Register your face'}
+                      {enrolled ? 'Manage my face' : 'View facial identity'}
                     </Button>
                     {enrolled && (
                       <Button

@@ -1,4 +1,7 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { ScanFace, WifiOff } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { isFaceScanAvailable } from '@/lib/hardware'
 import type { FaceScannerProps } from './FaceScanner'
 
 /**
@@ -14,7 +17,63 @@ const FaceScanner = lazy(() =>
   import('./FaceScanner').then((m) => ({ default: m.FaceScanner })),
 )
 
+/**
+ * Blocked panel shown wherever a face scan would have started.
+ *
+ * Shared so the attendance phase and the enrolment page say exactly the same
+ * thing. Accessible by default (`role="status"`), and never touches
+ * getUserMedia — the FaceScanner chunk is not even requested.
+ */
+export function FaceScanBlocked({ children }: { children?: ReactNode }) {
+  return (
+    <section
+      role="status"
+      className="rounded-xl border border-line bg-paper p-6 text-center"
+    >
+      <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-cream text-muted">
+        <WifiOff className="size-7" aria-hidden="true" />
+      </div>
+      <h2 className="mt-4 flex items-center justify-center gap-2 font-display text-lg font-extrabold tracking-tight text-ink">
+        <ScanFace className="size-5 text-muted" aria-hidden="true" />
+        No ESP32 detected
+      </h2>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+        Facial scanning is switched off until the classroom ESP32 device is connected. No
+        camera opens and no facial data is captured — your other verification steps still
+        count.
+      </p>
+      {children ? (
+        <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">{children}</div>
+      ) : null}
+    </section>
+  )
+}
+
+/**
+ * Hardware gate in front of the lazy chunk.
+ *
+ * With no ESP32 the camera must never open, so the gate returns the blocked
+ * panel before Suspense/lazy are even reachable. Props stay identical to
+ * FaceScanner's, which keeps every call site unchanged.
+ */
 export function LazyFaceScanner(props: FaceScannerProps) {
+  if (!isFaceScanAvailable()) {
+    return (
+      <FaceScanBlocked>
+        {props.onAlternative ? (
+          <Button onClick={props.onAlternative}>
+            {props.alternativeLabel ?? 'Request a lecturer-assisted check instead'}
+          </Button>
+        ) : null}
+        {props.onCancel ? (
+          <Button variant="ghost" onClick={props.onCancel}>
+            Back
+          </Button>
+        ) : null}
+      </FaceScanBlocked>
+    )
+  }
+
   return (
     <Suspense
       fallback={

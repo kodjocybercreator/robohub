@@ -9,6 +9,7 @@ import {
   RefreshCw,
   ScanFace,
   ScanLine,
+  WifiOff,
   XCircle,
 } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
@@ -37,12 +38,14 @@ import {
 } from '@/services/biometrics'
 import type { Actor } from '@/services/core'
 import { resolveSessionToken } from '@/services/sessions'
+import { matchesIndexNumber } from '@/data/roster'
 import { FaceConsentNotice } from '@/components/face/FaceConsentNotice'
 import type { ScannerEvidence, ScannerVerdict } from '@/components/face/FaceScanner'
 import { LazyFaceScanner } from '@/components/face/LazyFaceScanner'
 import { AttendanceReceipt } from '@/components/attendance/AttendanceReceipt'
 import type { AttendanceRecord, AttendanceSession, Student } from '@/store/types'
 import { formatTime } from '@/lib/format'
+import { isFaceScanAvailable } from '@/lib/hardware'
 import { cn } from '@/lib/cn'
 
 /**
@@ -56,6 +59,9 @@ import { cn } from '@/lib/cn'
  *   3. Face      — facial identity check through the biometrics service,
  *                  with first-time enrolment inline when no face is
  *                  registered yet, and a lecturer-assisted alternative.
+ *                  Gated on the classroom ESP32 (`lib/hardware.ts`): until
+ *                  that hardware is installed this phase renders "No ESP32
+ *                  detected" and the check is reported as skipped.
  *   4. Confirm   — final validation, then the receipt.
  *
  * The service layer (`services/biometrics.ts`, `services/attendance.ts`)
@@ -97,10 +103,15 @@ export default function AttendPage() {
   const beacon = session ? db.beacons.find((b) => b.id === session.beaconId) : undefined
 
   const bio = db.settings.biometric
+  /**
+   * Face layer only runs when the institution enabled it AND the classroom
+   * ESP32 is installed. Kept in one place so copy and routing agree.
+   */
+  const faceLayerActive = bio.enabled && isFaceScanAvailable()
   const student: Student | null = useMemo(
     () =>
       db.students.find(
-        (x) => x.universityId.toUpperCase() === universityId.trim().toUpperCase(),
+        (x) => matchesIndexNumber(universityId, x.universityId),
       ) ?? null,
     [db.students, universityId],
   )
@@ -275,7 +286,13 @@ export default function AttendPage() {
     }, 1400)
   }
 
-  /** Beacon layer done → open the face phase (or skip it if switched off). */
+  /**
+   * Beacon layer done → open the face phase (or skip it if switched off).
+   *
+   * With no ESP32 the face phase still runs, but it renders the hardware
+   * gate ("No ESP32 detected" + Continue to confirmation) instead of the
+   * camera — so the flow never dead-ends on missing hardware.
+   */
   function continueAfterBeacon() {
     if (bio.enabled && student) {
       try {
@@ -596,13 +613,13 @@ export default function AttendPage() {
                 label="University ID"
                 htmlFor="a-sid"
                 required
-                hint="Example: RH/ROB/2023/001"
+                hint="Example: FCM.41.031.023.25"
               >
                 <Input
                   id="a-sid"
                   value={universityId}
                   onChange={(e) => setUniversityId(e.target.value)}
-                  placeholder="RH/CSC/2023/001"
+                  placeholder="FCM.41.031.023.25"
                   autoComplete="username"
                   autoCapitalize="characters"
                   spellCheck={false}
@@ -735,7 +752,7 @@ export default function AttendPage() {
 
             {ble?.detected && (
               <Button onClick={continueAfterBeacon} size="lg" block className="mt-5">
-                {bio.enabled ? 'Continue to face check' : 'Continue to confirmation'}
+                {faceLayerActive ? 'Continue to face check' : 'Continue to confirmation'}
               </Button>
             )}
           </motion.div>
@@ -750,87 +767,119 @@ export default function AttendPage() {
             transition={{ duration: 0.25 }}
             className="mt-6"
           >
-            <div className="rounded-xl border border-line bg-cream p-4">
-              <p className="flex items-start gap-2.5 text-sm leading-relaxed text-muted">
-                <ScanFace className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
-                Final layer: your live face is compared against the identity registered to your
-                account. The camera opens automatically — nothing is recorded as present until
-                this passes and the checklist is confirmed.
-              </p>
-            </div>
-
-            {waitingForLecturer && !faceDone ? (
-              <div className="mt-5 flex flex-col items-center rounded-xl border border-line bg-paper px-4 py-8 text-center">
-                <div className="flex size-16 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                  <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+            {!isFaceScanAvailable() ? (
+              /*
+               * Hardware gate FIRST: with no ESP32 there is no scan, so the
+               * student must never be asked for biometric consent or shown a
+               * camera. Skipped (not failed) — attendance continues.
+               */
+              <section
+                role="status"
+                className="mt-6 rounded-xl border border-line bg-paper p-6 text-center"
+              >
+                <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-cream text-muted">
+                  <WifiOff className="size-7" aria-hidden="true" />
                 </div>
-                <p className="mt-4 font-display text-base font-bold text-ink">
-                  Waiting for your lecturer
+                <h2 className="mt-4 flex items-center justify-center gap-2 font-display text-lg font-extrabold tracking-tight text-ink">
+                  <ScanFace className="size-5 text-muted" aria-hidden="true" />
+                  No ESP32 detected
+                </h2>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+                  Facial scanning is switched off until the classroom ESP32 device is
+                  connected, so your face check is skipped for now. Your QR code, PIN and
+                  classroom beacon checks still count.
                 </p>
-                <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
-                  Your assisted identity check request was sent. Your lecturer confirms your
-                  identity in person, then this screen continues automatically.
-                </p>
-                <p className="mt-4 rounded-lg bg-cream px-3.5 py-2.5 text-xs font-medium text-ink">
-                  Stay on this screen — do not close the page.
-                </p>
-              </div>
-            ) : !consentAccepted && !enrolled ? (
-              <section className="mt-5 rounded-xl border border-line bg-paper p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-lg font-extrabold tracking-tight text-ink">
-                      REGISTER YOUR FACE
-                    </h2>
-                    <p className="mt-1 text-sm text-muted">
-                      First-time step — register your face and verify it in one flow.
-                    </p>
-                  </div>
-                  <Badge tone="brand">Consent v{bio.consentVersion}</Badge>
-                </div>
-
-                <div className="mt-4">
-                  <FaceConsentNotice
-                    consentVersion={bio.consentVersion}
-                    onAccept={() => setConsentAccepted(true)}
-                    onDecline={declineConsent}
-                    declineLabel="I cannot or do not wish to use face verification"
-                  />
-                </div>
+                <Button onClick={() => setPhase('confirm')} size="lg" block className="mt-5">
+                  Continue to confirmation
+                </Button>
               </section>
             ) : (
-              <div className="mt-5">
-                <LazyFaceScanner
-                  mode={enrolled ? 'verify' : 'enrol'}
-                  onSubmit={handleFace}
-                  requireLiveness={bio.livenessRequired}
-                  hint={
-                    !enrolled
-                      ? 'You are registering your face now — the same capture also completes this session’s identity check.'
-                      : remaining < bio.maxAttemptsPerSession
-                        ? `${remaining} attempt${remaining === 1 ? '' : 's'} left in this session. After that, ask your lecturer for an assisted check.`
-                        : `Up to ${bio.maxAttemptsPerSession} attempts per session (threshold ${bio.minSimilarity}%).`
-                  }
-                  onAlternative={
-                    bio.alternativeAllowed && !waitingForLecturer ? requestAlternative : undefined
-                  }
-                  alternativeLabel="Request a lecturer-assisted check instead"
-                  onCancel={() => setPhase('bluetooth')}
-                />
-                {faceDecision && !faceDecision.ok && faceDecision.remaining === 0 && (
-                  <p className="mt-3 rounded-lg border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-center text-sm font-medium text-danger">
-                    No attempts left in this session. Ask your lecturer to confirm your identity
-                    in person.
+              <>
+                <div className="rounded-xl border border-line bg-cream p-4">
+                  <p className="flex items-start gap-2.5 text-sm leading-relaxed text-muted">
+                    <ScanFace className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+                    Final layer: your live face is compared against the identity registered to
+                    your account. The camera opens automatically — nothing is recorded as
+                    present until this passes and the checklist is confirmed.
                   </p>
-                )}
-              </div>
-            )}
+                </div>
 
-            <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
-              {enrolled
-                ? 'Your facial template is encrypted and used only to verify you.'
-                : 'Your face becomes an encrypted template — not a photograph. You can delete it any time from your profile.'}
-            </p>
+                {waitingForLecturer && !faceDone ? (
+                  <div className="mt-5 flex flex-col items-center rounded-xl border border-line bg-paper px-4 py-8 text-center">
+                    <div className="flex size-16 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                      <Loader2 className="size-8 animate-spin" aria-hidden="true" />
+                    </div>
+                    <p className="mt-4 font-display text-base font-bold text-ink">
+                      Waiting for your lecturer
+                    </p>
+                    <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
+                      Your assisted identity check request was sent. Your lecturer confirms your
+                      identity in person, then this screen continues automatically.
+                    </p>
+                    <p className="mt-4 rounded-lg bg-cream px-3.5 py-2.5 text-xs font-medium text-ink">
+                      Stay on this screen — do not close the page.
+                    </p>
+                  </div>
+                ) : !consentAccepted && !enrolled ? (
+                  <section className="mt-5 rounded-xl border border-line bg-paper p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-lg font-extrabold tracking-tight text-ink">
+                          REGISTER YOUR FACE
+                        </h2>
+                        <p className="mt-1 text-sm text-muted">
+                          First-time step — register your face and verify it in one flow.
+                        </p>
+                      </div>
+                      <Badge tone="brand">Consent v{bio.consentVersion}</Badge>
+                    </div>
+
+                    <div className="mt-4">
+                      <FaceConsentNotice
+                        consentVersion={bio.consentVersion}
+                        onAccept={() => setConsentAccepted(true)}
+                        onDecline={declineConsent}
+                        declineLabel="I cannot or do not wish to use face verification"
+                      />
+                    </div>
+                  </section>
+                ) : (
+                  <div className="mt-5">
+                    <LazyFaceScanner
+                      mode={enrolled ? 'verify' : 'enrol'}
+                      onSubmit={handleFace}
+                      requireLiveness={bio.livenessRequired}
+                      hint={
+                        !enrolled
+                          ? 'You are registering your face now — the same capture also completes this session’s identity check.'
+                          : remaining < bio.maxAttemptsPerSession
+                            ? `${remaining} attempt${remaining === 1 ? '' : 's'} left in this session. After that, ask your lecturer for an assisted check.`
+                            : `Up to ${bio.maxAttemptsPerSession} attempts per session (threshold ${bio.minSimilarity}%).`
+                      }
+                      onAlternative={
+                        bio.alternativeAllowed && !waitingForLecturer
+                          ? requestAlternative
+                          : undefined
+                      }
+                      alternativeLabel="Request a lecturer-assisted check instead"
+                      onCancel={() => setPhase('bluetooth')}
+                    />
+                    {faceDecision && !faceDecision.ok && faceDecision.remaining === 0 && (
+                      <p className="mt-3 rounded-lg border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-center text-sm font-medium text-danger">
+                        No attempts left in this session. Ask your lecturer to confirm your
+                        identity in person.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
+                  {enrolled
+                    ? 'Your facial template is encrypted and used only to verify you.'
+                    : 'Your face becomes an encrypted template — not a photograph. You can delete it any time from your profile.'}
+                </p>
+              </>
+            )}
           </motion.div>
         )}
 
@@ -908,12 +957,12 @@ export default function AttendPage() {
             <button
               type="button"
               onClick={() => {
-                setPhase(bio.enabled ? 'face' : 'bluetooth')
+                setPhase(faceLayerActive ? 'face' : 'bluetooth')
                 setBle(null)
               }}
               className="mt-4 block w-full text-center text-sm font-semibold text-brand hover:text-brand-deep"
             >
-              {bio.enabled ? 'Re-do the face check' : 'Re-scan the beacon'}
+              {faceLayerActive ? 'Re-do the face check' : 'Re-scan the beacon'}
             </button>
           </motion.div>
         )}

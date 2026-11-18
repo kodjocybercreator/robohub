@@ -1,5 +1,16 @@
 {
   "files": [],
+  "compilerOptions": {
+    /*
+     * Vercel's function bundler (esbuild) resolves tsconfig.json from the
+     * importing file upwards, so it finds THIS file for both api/*.ts and the
+     * src modules they import. The alias therefore has to exist here too, not
+     * only in tsconfig.app.json (which `tsc -b` uses for the browser bundle).
+     */
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }

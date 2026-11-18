@@ -8,6 +8,8 @@ import type {
   FaceVerificationMethod,
   Student,
 } from '@/store/types'
+import { isFaceScanAvailable } from '@/lib/hardware'
+import { normaliseIndexNumber } from '@/data/roster'
 import { advanceCheckIn } from './biometrics'
 import { logAudit, notify, ServiceError, type Actor } from './core'
 import { resolveSessionToken } from './sessions'
@@ -89,7 +91,7 @@ export async function runVerification(
   input: AttendanceInput,
 ): Promise<VerificationOutcome> {
   const checks: VerificationCheck[] = []
-  const id = input.universityId.trim().toUpperCase()
+  const id = normaliseIndexNumber(input.universityId)
 
   /* 1 — QR token */
   let session: AttendanceSession
@@ -120,10 +122,12 @@ export async function runVerification(
   }
 
   /* 3 — identity */
-  const student: Student | undefined = db.students.find((s) => s.universityId.toUpperCase() === id)
+  const student: Student | undefined = db.students.find(
+    (s) => normaliseIndexNumber(s.universityId) === id,
+  )
   if (!student) {
     checks.push(
-      FAIL('identity', 'Student identity', `No student record matches ${id || 'that ID'}.`),
+      FAIL('identity', 'Student identity', `No student record matches ${input.universityId.trim() || 'that ID'}.`),
     )
     return { ok: false, checks, reason: 'We could not find that university ID.' }
   }
@@ -304,7 +308,18 @@ export async function runVerification(
     db.faceEnrolments.some((f) => f.studentId === student.id && f.status === 'enrolled') &&
     db.biometricTemplates.some((t) => t.studentId === student.id && !t.revokedAt)
 
-  if (!bio.enabled) {
+  /*
+   * Hardware gate first: the classroom ESP32 that runs the face station is
+   * not installed yet (see `lib/hardware.ts`). The face layer is therefore
+   * *skipped*, not pending and not failed — the student can still confirm
+   * from the QR + PIN + beacon layers. This branch is deliberately ahead of
+   * every consent/enrolment branch below.
+   */
+  if (!isFaceScanAvailable()) {
+    checks.push(
+      PASS('face', 'Facial identity check', 'No ESP32 detected — facial check skipped for now.'),
+    )
+  } else if (!bio.enabled) {
     checks.push(
       PASS('face', 'Facial identity check', 'Face verification is switched off by the institution.'),
     )
@@ -422,10 +437,14 @@ export async function recordAttendance(
    * biometrics service for this session. runVerification checked it above;
    * this second check happens here because this is the function that writes.
    * The frontend never gets to declare "verified" on its own.
+   *
+   * With no ESP32 the facial layer is skipped entirely (the checklist says
+   * so). We leave `faceVerification` undefined rather than inventing a
+   * verified face — a record must never claim a check that never ran.
    */
   const bio = draft.settings.biometric
   let faceVerification: FaceVerification | undefined
-  if (bio.enabled) {
+  if (bio.enabled && isFaceScanAvailable()) {
     const checkIn = draft.checkIns.find(
       (r) => r.sessionId === session.id && r.studentId === student.id,
     )
@@ -464,7 +483,7 @@ export async function recordAttendance(
 
   draft.records.push(record)
 
-  // All three layers passed — close out the live stage row.
+  // Every active layer passed — close out the live stage row.
   advanceCheckIn(draft, {
     sessionId: session.id,
     studentId: student.id,

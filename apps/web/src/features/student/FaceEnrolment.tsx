@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { FaceConsentNotice } from '@/components/face/FaceConsentNotice'
 import type { ScannerEvidence, ScannerVerdict } from '@/components/face/FaceScanner'
-import { LazyFaceScanner } from '@/components/face/LazyFaceScanner'
+import { FaceScanBlocked, LazyFaceScanner } from '@/components/face/LazyFaceScanner'
 import { useAuth, useCurrentUser } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
@@ -28,6 +28,7 @@ import {
 } from '@/services/biometrics'
 import type { Actor } from '@/services/core'
 import { formatDateTime } from '@/lib/format'
+import { isFaceScanAvailable } from '@/lib/hardware'
 
 /**
  * REGISTER YOUR FACE — the student's one-time facial enrolment surface.
@@ -49,6 +50,12 @@ export default function FaceEnrolment() {
   const settings = db.settings.biometric
   const enrolment = student ? faceEnrolmentFor(db, student.id) : null
   const enrolled = student ? isFaceEnrolled(db, student.id) : false
+  /**
+   * The camera can only open when the classroom ESP32 is installed. With it
+   * missing this page shows the "No ESP32 detected" notice and never enters
+   * the consent → scan path, so no biometric data is collected.
+   */
+  const scanAvailable = isFaceScanAvailable()
 
   const actor: Actor = useMemo(
     () => ({
@@ -81,6 +88,11 @@ export default function FaceEnrolment() {
 
   async function submitEnrolment(evidence: ScannerEvidence): Promise<ScannerVerdict> {
     if (!student) return { ok: false, message: 'No student record found.' }
+    // Defence in depth: the UI is gated, but nothing may write a template
+    // while the classroom ESP32 is missing.
+    if (!isFaceScanAvailable()) {
+      return { ok: false, message: 'No ESP32 detected — facial registration is unavailable.' }
+    }
     try {
       const qualityScore = Math.round(
         evidence.quality.sharpness * 0.6 + evidence.quality.brightness * 0.4,
@@ -185,8 +197,9 @@ export default function FaceEnrolment() {
 
           {enrolled && (
             <p className="mt-4 rounded-lg bg-success-soft px-3.5 py-2.5 text-sm leading-relaxed text-success">
-              Your face is registered. During attendance the camera opens automatically after the
-              classroom beacon check and compares your live face against this template.
+              {scanAvailable
+                ? 'Your face is registered. During attendance the camera opens automatically after the classroom beacon check and compares your live face against this template.'
+                : 'Your face is registered. Facial scanning is paused until the classroom ESP32 device is connected — attendance currently relies on the QR code, PIN and beacon checks.'}
             </p>
           )}
         </CardBody>
@@ -206,6 +219,19 @@ export default function FaceEnrolment() {
             </p>
           </CardBody>
         </Card>
+      ) : !scanAvailable ? (
+        /*
+         * Hardware gate before the consent step: accepting consent would
+         * otherwise lead straight into a scan that cannot happen.
+         */
+        <div>
+          <FaceScanBlocked />
+          <p className="mt-3 text-center text-xs leading-relaxed text-muted">
+            Registration and re-capture unlock automatically once the device is connected.
+            Nothing is captured or stored before then, and your attendance keeps working
+            through the QR code, PIN and classroom beacon checks.
+          </p>
+        </div>
       ) : scanning ? (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
           <LazyFaceScanner
@@ -240,7 +266,10 @@ export default function FaceEnrolment() {
           <div className="mt-4">
             <FaceConsentNotice
               consentVersion={settings.consentVersion}
-              onAccept={() => setScanning(true)}
+              onAccept={() => {
+                // Explicit hardware check at the entry point to the camera.
+                if (isFaceScanAvailable()) setScanning(true)
+              }}
               onDecline={enrolled ? undefined : decline}
             />
           </div>

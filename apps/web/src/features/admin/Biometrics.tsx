@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  WifiOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -32,6 +33,7 @@ import {
 import type { Actor } from '@/services/core'
 import type { BiometricSettings, FaceAttempt } from '@/store/types'
 import { formatDateTime, formatRelative } from '@/lib/format'
+import { isFaceScanAvailable } from '@/lib/hardware'
 
 /**
  * Administrator biometrics console.
@@ -336,6 +338,21 @@ export default function Biometrics() {
 
   return (
     <div className="space-y-5">
+      {!isFaceScanAvailable() && (
+        <div
+          className="flex flex-wrap items-start gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning"
+          role="status"
+        >
+          <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p className="leading-relaxed">
+            <strong>No ESP32 detected.</strong> The classroom device that runs the face station
+            is not installed yet, so facial scanning is switched off for every student regardless
+            of the policy below. Attendance falls back to the QR code, PIN and beacon checks, and
+            the face layer is reported as <em>skipped</em> — never as verified.
+          </p>
+        </div>
+      )}
+
       {/* Honest-status banner */}
       <div className="flex flex-wrap items-start gap-3 rounded-xl border border-info/25 bg-info-soft px-4 py-3 text-sm text-info">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -540,6 +557,12 @@ export default function Biometrics() {
                   onChange={(v) => setForm((f) => ({ ...f, enabled: v }))}
                   label="Facial verification enabled — when off, attendance uses only the QR and beacon layers"
                 />
+                {!isFaceScanAvailable() && (
+                  <p className="mt-2 text-xs leading-relaxed text-warning">
+                    Stored for when the hardware is ready — not enforced until the classroom ESP32
+                    is connected.
+                  </p>
+                )}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -646,7 +669,7 @@ export default function Biometrics() {
 
           <div className="space-y-4">
             <Card>
-              <CardHeader title="Consent copy (verbatim)" description="What every student sees before the camera opens." />
+              <CardHeader title="Consent copy (verbatim)" description="The consent text recorded with every enrolment decision." />
               <CardBody>
                 <p className="rounded-lg border border-line bg-cream p-3.5 text-sm leading-relaxed text-muted">
                   {FACE_ENROLMENT_EXPLANATION}
