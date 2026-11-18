@@ -77,12 +77,12 @@ export default function ActivatePage() {
           </p>
         </div>
 
-        <Field label="University ID" htmlFor="aid" required>
+        <Field label="Index number" htmlFor="aid" required hint="Example: FCM.41.031.023.25">
           <Input
             id="aid"
             value={universityId}
             onChange={(e) => setUniversityId(e.target.value)}
-            placeholder="RH/CSC/2023/001"
+            placeholder="FCM.41.031.023.25"
             autoComplete="username"
             required
             className="uppercase"
@@ -99,7 +99,7 @@ export default function ActivatePage() {
             id="aname"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="Kwesi Nkrumah"
+            placeholder="Floyd Aggyei"
             autoComplete="name"
             required
           />

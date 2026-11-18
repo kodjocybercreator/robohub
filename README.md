@@ -104,16 +104,18 @@ Type-check alone: `npx tsc -b`
 | Super admin | `super@robohub.edu.gh` / `Admin@123` |
 | Admin | `admin@robohub.edu.gh` / `Admin@123` |
 | Lecturer | `k.asante@robohub.edu.gh` / `Lecturer@123` |
-| Student | University ID `RH/ROB/2023/001` / PIN `4821` (first 10 students share the PIN) |
+| Student | Index number `FCM.41.031.023.25` / PIN `4821` (all eight seeded students share the PIN) |
 
-Seeded data is fictional; the institution name is intentionally blank until an
-administrator enters it in **first-run setup**. A **DEMO MODE** badge appears
-throughout so sample data is never mistaken for live records.
+The student roster is the real class list — eight students signing in with
+their index numbers (see `apps/web/src/data/roster.ts`). The fictitious sample
+students are gone. Seeded data still carries a **DEMO MODE** badge; the
+institution name stays blank until an administrator enters it in **first-run
+setup**.
 
-The demo student (`RH/ROB/2023/001`) starts **without** a registered face so
-first-time enrolment can be walked through end to end; several seeded students
-are enrolled with placeholder templates that intentionally fail live matching —
-demonstrating failure handling and the assisted path.
+**Face biometrics are gated off while the ESP32 hardware is unfinished:** every
+camera entry point shows *“No ESP32 detected”* and the facial layer is skipped
+so check-in still completes. Flip `hardware.esp32Detected` to `true` in
+`apps/web/src/lib/hardware.ts` once the device work is done.
 
 ---
 

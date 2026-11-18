@@ -7,6 +7,7 @@ import {
 } from './db'
 import { createSecret } from './credentials'
 import { images } from '@/data/images'
+import { CLASS_ROSTER } from '@/data/roster'
 import { FACE_CONSENT_PURPOSE } from '@/services/biometrics'
 import { encodeTemplate } from '@/lib/biometricCrypto'
 import type {
@@ -24,7 +25,8 @@ import type {
  *
  * - The institution is intentionally BLANK: the administrator enters it on
  *   first run (first-run setup wizard). Nothing invents a real university.
- * - Courses and people are clearly fictional academic examples.
+ * - The student roster is the real class list (names and index numbers from
+ *   `src/data/roster.ts`); courses and lecturers remain fictional examples.
  * - A "DEMO MODE" badge is shown across the app so sample data is never
  *   mistaken for live production records.
  */
@@ -56,15 +58,11 @@ const LECTURERS = [
   { staffId: 'RH-L004', fullName: 'Dr Abena Boateng', email: 'a.boateng@robohub.edu.gh', department: 'Computer Engineering' },
 ]
 
-const STUDENT_NAMES = [
-  'Kwesi Nkrumah', 'Akosua Frimpong', 'Yaw Darko', 'Adjoa Nyarko', 'Kojo Antwi',
-  'Afi Serwaa', 'Samuel Tetteh', 'Nana Yeboah', 'Priscilla Adjei', 'Emmanuel Doe',
-  'Rita Quaye', 'Isaac Larbi', 'Gideon Ofori', 'Mercy Aidoo', 'Selorm Agbeko',
-  'Naa Adjeley Mensimah', 'Paa Kwesi Bonsu', 'Linda Appiah', 'Daniel Asare',
-  'Josephine Kwarteng', 'Bright Agyeman', 'Hannah Danso', 'Michael Bamfo',
-  'Sandra Oduro', 'Elikem Attipoe', 'Zainab Iddrisu', 'Kwabena Osei',
-  'Efua Amankwah', 'Jonathan Quist', 'Fatima Abdulai',
-]
+/*
+ * The student roster is the real class list (see `src/data/roster.ts`):
+ * each student signs in with their index number, which is stored as the
+ * University ID. The fictional sample students are gone.
+ */
 
 const PROGRAMMES = [
   { programme: 'BSc Robotics Engineering', department: 'Robotics Engineering', prefix: 'ROB' },
@@ -160,18 +158,18 @@ export async function buildSeed(): Promise<Database> {
     })
   }
 
-  const students: Student[] = STUDENT_NAMES.map((name, i) => {
+  const students: Student[] = CLASS_ROSTER.map((member, i) => {
     const prog = PROGRAMMES[i % PROGRAMMES.length]
-    const year = 2023 + (i % 3)
-    const universityId = `RH/${prog.prefix}/${year}/${String(i + 1).padStart(3, '0')}`
+    const universityId = member.indexNumber
     return {
       id: uid('stu'),
       universityId,
-      fullName: name,
-      universityEmail: `${universityId.toLowerCase().replace(/\//g, '.')}@robohub.edu.gh`,
+      fullName: member.fullName,
+      universityEmail: `${universityId.toLowerCase()}@robohub.edu.gh`,
       programme: prog.programme,
       department: prog.department,
-      level: 200 + (i % 3) * 100,
+      // Index numbers ending .25 — 2025 entry, so first-year level.
+      level: 100,
       pinSet: false,
       status: 'active' as const,
       // Registered profile photo for the demo account — display only, it is
@@ -182,27 +180,26 @@ export async function buildSeed(): Promise<Database> {
   })
 
   /*
-   * The first ten students start with an activated account so student sign-in
-   * and the attendance PIN gate can be walked through. The PIN itself is
-   * never stored — only a PBKDF2 verifier with a per-student salt.
+   * Every student starts with an activated account and the shared class PIN
+   * so sign-in works out of the box (each can change it from their profile).
+   * The PIN itself is never stored — only a PBKDF2 verifier with a
+   * per-student salt.
    */
   const DEMO_STUDENT_PIN = '4821'
-  for (let i = 0; i < Math.min(10, students.length); i++) {
+  for (const student of students) {
     const verifier = await createSecret(DEMO_STUDENT_PIN)
-    students[i].pinHash = verifier.hash
-    students[i].pinSalt = verifier.salt
-    students[i].pinSet = true
+    student.pinHash = verifier.hash
+    student.pinSalt = verifier.salt
+    student.pinSet = true
   }
 
   /* ---------------- Facial enrolments (biometrics layer) ---------------- */
   /*
-   * The demo login (first student) starts WITHOUT a face so first-time
-   * enrolment can be demonstrated end to end. Students 2, 3, 5, 6, 8 and 14
-   * arrive enrolled so the administrator's biometrics dashboard and the
-   * lecturer's live table have realistic data. Their seeded templates are
-   * random vectors that never match a live face — a seeded student who
-   * attempts face verification correctly fails and can use the
-   * lecturer-assisted alternative instead.
+   * HISTORICAL NOTE — the face layer is currently gated off (see
+   * `src/lib/hardware.ts`: no ESP32 detected, so no camera ever opens).
+   * These rows only exist so the administrator's biometrics console has
+   * realistic-looking coverage data; their seeded templates are random
+   * vectors that never match a live face.
    */
   const faceEnrolments: Database['faceEnrolments'] = []
   const biometricTemplates: Database['biometricTemplates'] = []
@@ -433,14 +430,14 @@ export async function buildSeed(): Promise<Database> {
   }
 
   seedCheckIn(7, 'face_pending', { attemptCount: 2, beaconVerifiedAt: stageAt(4) })
-  seedCheckIn(8, 'qr')
-  seedCheckIn(10, 'beacon', { beaconVerifiedAt: stageAt(5) })
-  seedCheckIn(11, 'failed', {
+  seedCheckIn(3, 'qr')
+  seedCheckIn(5, 'beacon', { beaconVerifiedAt: stageAt(5) })
+  seedCheckIn(6, 'failed', {
     beaconVerifiedAt: stageAt(5),
     failedAt: stageAt(6),
     failureReason: 'No classroom beacon was heard. Move closer and retry.',
   })
-  seedCheckIn(13, 'identity', { beaconVerifiedAt: stageAt(3), faceVerifiedAt: stageAt(7) })
+  seedCheckIn(4, 'identity', { beaconVerifiedAt: stageAt(3), faceVerifiedAt: stageAt(7) })
 
   const seedAttempt = (
     xi: number,
@@ -470,7 +467,7 @@ export async function buildSeed(): Promise<Database> {
 
   seedAttempt(7, 'fail', 1, 34, stageAt(8), 'Your live face did not match your registered identity closely enough.')
   seedAttempt(7, 'fail', 2, 39, stageAt(9), 'Your live face did not match your registered identity closely enough.')
-  seedAttempt(13, 'pass', 1, 67, stageAt(7), 'Live face matched your registered identity.')
+  seedAttempt(4, 'pass', 1, 67, stageAt(7), 'Live face matched your registered identity.')
 
   // Five weeks of history for charts, rosters and reports.
   for (let week = 1; week <= 5; week++) {

@@ -19,6 +19,7 @@ import { resolveInvitation, enrolStudent } from '@/services/enrolments'
 import { ServiceError } from '@/services/core'
 import { formatDate, formatRelative, DAY_NAMES } from '@/lib/format'
 import { images, imageAlt } from '@/data/images'
+import { matchesIndexNumber } from '@/data/roster'
 
 /**
  * Public enrolment page reached from a class invitation link.
@@ -78,10 +79,8 @@ export default function EnrolPage() {
     setBusy(true)
     try {
       const result = update((d) => {
-        const student = d.students.find(
-          (s) => s.universityId.toUpperCase() === universityId.trim().toUpperCase(),
-        )
-        if (!student) throw new ServiceError('We could not find that university ID.')
+        const student = d.students.find((s) => matchesIndexNumber(universityId, s.universityId))
+        if (!student) throw new ServiceError('We could not find that index number.')
         if (fullName.trim().toLowerCase() !== student.fullName.toLowerCase()) {
           throw new ServiceError('The full name does not match the university record.')
         }
@@ -294,12 +293,12 @@ export default function EnrolPage() {
                   record exactly.
                 </p>
 
-                <Field label="University ID" htmlFor="e-sid" required>
+                <Field label="Index number" htmlFor="e-sid" required hint="Example: FCM.41.031.023.25">
                   <Input
                     id="e-sid"
                     value={universityId}
                     onChange={(e) => setUniversityId(e.target.value)}
-                    placeholder="RH/CSC/2023/001"
+                    placeholder="FCM.41.031.023.25"
                     autoComplete="username"
                     required
                     className="uppercase"
@@ -311,7 +310,7 @@ export default function EnrolPage() {
                     id="e-name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Kwesi Nkrumah"
+                    placeholder="Floyd Aggyei"
                     autoComplete="name"
                     required
                   />

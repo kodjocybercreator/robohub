@@ -37,10 +37,14 @@ npm run audit:nested-links    # no button-inside-link / link-inside-button
 | Super admin | `super@robohub.edu.gh` / `Admin@123` |
 | Admin | `admin@robohub.edu.gh` / `Admin@123` |
 | Lecturer | `k.asante@robohub.edu.gh` / `Lecturer@123` |
-| Student | `RH/ROB/2023/001` / PIN `4821` (first ten seeded students share it) |
+| Student | Index number `FCM.41.031.023.25` / PIN `4821` (all eight seeded students share it) |
 
-Seeded data is fictional and a **DEMO MODE** badge is shown throughout. Reset
-it from **Settings → Demo data**.
+Seeded data carries a **DEMO MODE** badge. Reset it from **Settings → Demo
+data**. The student roster is the real class list (`src/data/roster.ts`).
+
+**Face biometrics are gated off while the ESP32 hardware is unfinished** — the
+camera entry points show “No ESP32 detected” and the facial layer is skipped
+(`src/lib/hardware.ts`).
 
 ## Where things live
 

@@ -470,12 +470,12 @@ export default function Students() {
           <FormError message={formError} />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="University ID" htmlFor="s-id" required hint="e.g. RH/CSC/2024/017">
+            <Field label="Index number (University ID)" htmlFor="s-id" required hint="e.g. FCM.41.031.023.25">
               <Input
                 id="s-id"
                 value={form.universityId}
                 onChange={(e) => set('universityId', e.target.value)}
-                placeholder="RH/CSC/2024/017"
+                placeholder="FCM.41.031.023.25"
                 className="uppercase"
                 required
               />

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createSecret, isCurrentHash, verifySecret } from './credentials'
+import { normaliseIndexNumber } from '@/data/roster'
 import { can as canDo, type Permission } from './permissions'
 import { useStore } from './StoreProvider'
 import type { Lecturer, Role, Student, User } from './types'
@@ -92,9 +93,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInStudent = useCallback(
     async (universityId: string, pin: string) => {
-      const id = universityId.trim().toUpperCase()
-      const student = db.students.find((s) => s.universityId.toUpperCase() === id)
-      const genericError = new AuthError('University ID or PIN is incorrect.')
+      const id = normaliseIndexNumber(universityId)
+      const student = db.students.find(
+        (s) => normaliseIndexNumber(s.universityId) === id,
+      )
+      const genericError = new AuthError('Index number or PIN is incorrect.')
 
       if (!student || !student.pinSet || student.status !== 'active') throw genericError
       if (!(await verifySecret(pin.trim(), student.pinSalt, student.pinHash))) {
@@ -118,11 +121,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const activateStudent = useCallback(
     async (universityId: string, fullName: string, pin: string) => {
-      const id = universityId.trim().toUpperCase()
-      const student = db.students.find((s) => s.universityId.toUpperCase() === id)
+      const id = normaliseIndexNumber(universityId)
+      const student = db.students.find(
+        (s) => normaliseIndexNumber(s.universityId) === id,
+      )
 
       if (!student) {
-        throw new AuthError('We could not find that University ID. Contact your lecturer.')
+        throw new AuthError('We could not find that index number. Contact your lecturer.')
       }
       if (student.pinSet) {
         throw new AuthError('This ID already has an account. Please sign in instead.')

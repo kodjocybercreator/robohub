@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, FormError, Input } from '@/components/ui/Form'
 import { useAuth } from '@/store/AuthProvider'
 import { useToast } from '@/components/ui/Toast'
+import { CLASS_ROSTER } from '@/data/roster'
 
 export default function StudentLoginPage() {
   const { session, signInStudent } = useAuth()
@@ -50,12 +51,17 @@ export default function StudentLoginPage() {
       <form onSubmit={submit} className="space-y-4" noValidate>
         <FormError message={error} />
 
-        <Field label="University ID" htmlFor="sid" required hint="Example: RH/ROB/2023/001">
+        <Field
+          label="Index number"
+          htmlFor="sid"
+          required
+          hint="Example: FCM.41.031.023.25 (dots optional)"
+        >
           <Input
             id="sid"
             value={universityId}
             onChange={(e) => setUniversityId(e.target.value)}
-            placeholder="RH/CSC/2023/001"
+            placeholder="FCM.41.031.023.25"
             autoComplete="username"
             required
             className="uppercase"
@@ -92,6 +98,34 @@ export default function StudentLoginPage() {
           Sign in
         </Button>
       </form>
+
+      <section
+        aria-labelledby="class-roster-heading"
+        className="mt-6 rounded-xl border border-line bg-cream p-4"
+      >
+        <h2
+          id="class-roster-heading"
+          className="font-display text-sm font-extrabold uppercase tracking-wide text-ink"
+        >
+          Class list — sign-in details
+        </h2>
+        <ul className="mt-3 space-y-2">
+          {CLASS_ROSTER.map((member) => (
+            <li
+              key={member.indexNumber}
+              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs"
+            >
+              <span className="font-semibold text-ink">{member.fullName}</span>
+              <span className="font-mono text-muted">{member.indexNumber}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-muted">
+          Use your index number as shown above. The class PIN is{' '}
+          <span className="font-mono font-semibold text-ink">4821</span> — you can change it
+          from your profile after signing in.
+        </p>
+      </section>
 
     </AuthShell>
   )
