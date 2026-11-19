@@ -43,7 +43,7 @@ Files are applied in filename order and recorded in `schema_migrations`.
 3. Only the API (`apps/web/server`, through `server/store/*`) reads or writes
    these tables; the browser keeps going through `src/services/*` →
    `localStorage`. The only file Vercel builds as a function is
-   `apps/web/api/[...path].ts` (the Hobby plan caps a deployment at 12), so
+   `apps/web/api/index.ts` (the Hobby plan caps a deployment at 12), so
    new server modules belong under `server/`, never under `api/`.
 
 ## Seeding

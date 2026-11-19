@@ -16,10 +16,13 @@ gap; nothing here has been silently promoted.
 | **C — RPC** | `POST /api/rpc/:method` registry (`server/rpc/*`) that runs the existing `src/services/*` mutators server-side: one advisory-locked transaction per call, hydrate → mutate → persist, permission checked from the registry entry, never from the client | ✅ shipped |
 | **D — client cut-over** | `AuthProvider` calls `/api/auth/*` with `credentials: 'same-origin'`; `src/services/*` writes go through `/api/rpc/:method` instead of `localStorage` | ⏳ **not started** |
 
-Deployment: Vercel serves `api/[...path].ts` — the **only** file in `api/`,
+Deployment: Vercel serves `api/index.ts` — the **only** file in `api/`,
 because Vercel builds every file there into its own function and the Hobby
-plan allows 12 per deployment — which imports the whole Express app from
-`server/`; `DATABASE_URL` is set as a secret for production **and** preview.
+plan allows 12 per deployment — and `vercel.json` rewrites every `/api/*`
+path to it (the function then restores the original path before Express
+routes it). It imports the Express app from the esbuild bundle produced by
+`scripts/bundle-api.mjs`; `DATABASE_URL` is set as a secret for production
+**and** preview.
 Neon project `robohub`,
 migrations `0001_init` + `0002_auth_sessions` applied, seeded with
 `npm run db:seed` (idempotent, `--force` to reseed — content comes from
