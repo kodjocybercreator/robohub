@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc -b && tsc -p tsconfig.api.json",
+    "typecheck": "node scripts/bundle-api.mjs && tsc -b && tsc -p tsconfig.api.json",
     "build": "npm run typecheck && vite build",
     "lint": "oxlint",
     "test": "vitest run",
