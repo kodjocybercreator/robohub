@@ -369,6 +369,15 @@ export function entityToRow(spec: CollectionSpec, entity: Row): Row {
       row[column] = null
     } else if (spec.date?.includes(column) && typeof value === 'string') {
       row[column] = value.slice(0, 10)
+    } else if (spec.jsonb?.includes(column)) {
+      /*
+       * Bind jsonb as JSON text, not as a driver value. node-postgres turns a
+       * JS array into a Postgres array literal, which `$n::jsonb` rejects
+       * ("invalid input syntax for type json") — and `schedule` is an array.
+       * Stringifying here also makes the canonical comparison below stable for
+       * both objects and arrays.
+       */
+      row[column] = JSON.stringify(value)
     } else {
       row[column] = value
     }

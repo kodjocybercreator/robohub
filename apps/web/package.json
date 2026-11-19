@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:seed": "tsx scripts/seed-db.ts",
     "verify": "npm run typecheck && oxlint && vitest run && node scripts/find-nested-links.cjs",
     "audit:nested-links": "node scripts/find-nested-links.cjs",
     "preview": "vite preview"

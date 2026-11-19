@@ -5,12 +5,26 @@
  *   GET /api/health   liveness + database round-trip
  *   GET /api/state    the full application state, redacted for the browser
  *
- * Stage B adds authentication, Stage C the RPC registry that runs the service
- * layer's existing mutators server-side. Every route answers JSON and never
+ * Stage B adds authentication (`api/auth/*`), mounted here under `/api/auth`:
+ *   POST /api/auth/login          staff sign-in  { email, password }
+ *   POST /api/auth/student-login  student sign-in { universityId, pin }
+ *   POST /api/auth/logout         revoke the session, clear the cookie (204)
+ *   GET  /api/auth/me             the signed-in identity, or 401
+ * Sessions live in `auth_sessions` (apps/db/migrations/0002_auth_sessions.sql),
+ * which is deliberately outside the state layer: the cookie carries an opaque
+ * 256-bit token, the table stores only its SHA-256 hash, and every authenticated
+ * request resolves it through `api/auth/session.ts`. `api/auth/guard.ts` exports
+ * `requireAuth` / `requireRole` / `requirePermission` (`can()` from
+ * `@/store/permissions`) for the routes that need them.
+ *
+ * Stage C adds the RPC registry that runs the service layer's existing mutators
+ * server-side, guarded by those middleware. Every route answers JSON and never
  * leaks a driver/SQL error to the client.
  */
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
+import { createAuthRouter } from './auth/routes'
+import { rpcRouter } from './rpc/routes'
 import { getPool } from './db'
 import { hydrate, toClientState } from './store/state'
 
@@ -89,6 +103,18 @@ export function createApp(): express.Express {
       next(error)
     }
   })
+
+  /* -------------------------------- auth -------------------------------- */
+
+  // Mounted through `paths()` like every other route: Vercel may hand the
+  // function `/api/auth/login` or `/auth/login`, and both must work.
+  app.use(paths('/api/auth'), createAuthRouter())
+
+  /* -------------------------------- rpc --------------------------------- */
+
+  // POST /api/rpc/:method — session required, permission checked per method,
+  // one hydrate → mutate → persist transaction per call (see rpc/routes.ts).
+  app.use(paths('/api/rpc'), rpcRouter)
 
   /* ----------------------------- fallthrough ---------------------------- */
 

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vitest/config'
 
 /**
  * Ship the repository's `docs/` markdown with the app.
@@ -55,6 +55,18 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+  },
+  test: {
+    /*
+     * The `api/*` suites all talk to ONE Neon database. With vitest's default
+     * parallel workers (7+) the connection cap was reached twice in a row —
+     * transient "connection terminated / timeout" failures on unrelated files.
+     * Test files therefore run sequentially, and the timeouts are raised to
+     * absorb a cold compute start; assertions are untouched.
+     */
+    fileParallelism: false,
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
   build: {
     // The only chunks above Vite's default 500 kB ceiling are deliberate
