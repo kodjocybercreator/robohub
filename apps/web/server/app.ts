@@ -5,7 +5,7 @@
  *   GET /api/health   liveness + database round-trip
  *   GET /api/state    the full application state, redacted for the browser
  *
- * Stage B adds authentication (`api/auth/*`), mounted here under `/api/auth`:
+ * Stage B adds authentication (`server/auth/*`), mounted here under `/api/auth`:
  *   POST /api/auth/login          staff sign-in  { email, password }
  *   POST /api/auth/student-login  student sign-in { universityId, pin }
  *   POST /api/auth/logout         revoke the session, clear the cookie (204)
@@ -13,7 +13,7 @@
  * Sessions live in `auth_sessions` (apps/db/migrations/0002_auth_sessions.sql),
  * which is deliberately outside the state layer: the cookie carries an opaque
  * 256-bit token, the table stores only its SHA-256 hash, and every authenticated
- * request resolves it through `api/auth/session.ts`. `api/auth/guard.ts` exports
+ * request resolves it through `server/auth/session.ts`. `server/auth/guard.ts` exports
  * `requireAuth` / `requireRole` / `requirePermission` (`can()` from
  * `@/store/permissions`) for the routes that need them.
  *

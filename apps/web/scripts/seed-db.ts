@@ -16,9 +16,9 @@
 import { readFileSync } from 'node:fs'
 import type { Database } from '@/store/db'
 import { buildSeed } from '@/store/seed'
-import { closePool, query, withTransaction } from '../api/db'
-import { COLLECTIONS, SPECS } from '../api/store/schema'
-import { hydrate, lockState, persistChanges, type ChangeCounts } from '../api/store/state'
+import { closePool, query, withTransaction } from '../server/db'
+import { COLLECTIONS, SPECS } from '../server/store/schema'
+import { hydrate, lockState, persistChanges, type ChangeCounts } from '../server/store/state'
 
 /** `apps/web/scripts/` → `apps/db/migrations/`. */
 const MIGRATION_FILE = new URL('../../db/migrations/0001_init.sql', import.meta.url)

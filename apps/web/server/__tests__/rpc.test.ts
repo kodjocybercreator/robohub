@@ -7,7 +7,7 @@
  *
  * The suite mounts the routers itself (`createAuthRouter()` + `rpcRouter`)
  * because `createApp()` does not expose `/api/rpc` yet — the parent agent mounts
- * `app.use(paths('/api/rpc'), rpcRouter)` in `api/app.ts`. Everything else is
+ * `app.use(paths('/api/rpc'), rpcRouter)` in `server/app.ts`. Everything else is
  * the real stack: real Express, real Postgres, the real service layer.
  *
  * It signs in with the seeded demo accounts (`npm run db:seed`):

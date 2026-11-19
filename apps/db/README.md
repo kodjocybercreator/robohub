@@ -8,7 +8,7 @@ API described in [`docs/BACKEND-DEFERRAL.md`](../../docs/BACKEND-DEFERRAL.md)).
 The schema is applied and the demo database is seeded with the application's
 own sample data (see [Seeding](#seeding)). The browser build still persists to
 `localStorage` while the UI migration is in progress, but the Express API
-(`apps/web/api`) is now the code that reads and writes these tables — the
+(`apps/web/server`) is now the code that reads and writes these tables — the
 service layer is no longer the only authority once a request reaches `/api`.
 
 | | |
@@ -27,7 +27,7 @@ get_connection_string({ project_id: "delicate-hat-15244274" })
 ```
 
 Store it as `DATABASE_URL` in the Vercel project's environment variables
-(**never** in a committed file); `apps/web/api` reads it on the server only.
+(**never** in a committed file); `apps/web/server` reads it on the server only.
 
 ## Migrations
 
@@ -40,8 +40,11 @@ Files are applied in filename order and recorded in `schema_migrations`.
 1. Add `migrations/0002_<name>.sql` — mirror every change in
    `apps/web/src/store/db.ts` (the `STORAGE_VERSION` bump) here.
 2. Never edit an applied migration; write a new one.
-3. Only the API (`apps/web/api`, through `api/store/*`) reads or writes these
-   tables; the browser keeps going through `src/services/*` → `localStorage`.
+3. Only the API (`apps/web/server`, through `server/store/*`) reads or writes
+   these tables; the browser keeps going through `src/services/*` →
+   `localStorage`. The only file Vercel builds as a function is
+   `apps/web/api/[...path].ts` (the Hobby plan caps a deployment at 12), so
+   new server modules belong under `server/`, never under `api/`.
 
 ## Seeding
 

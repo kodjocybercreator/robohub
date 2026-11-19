@@ -58,7 +58,7 @@ export default defineConfig({
   },
   test: {
     /*
-     * The `api/*` suites all talk to ONE Neon database. With vitest's default
+     * The `server/__tests__` suites all talk to ONE Neon database. With vitest's default
      * parallel workers (7+) the connection cap was reached twice in a row —
      * transient "connection terminated / timeout" failures on unrelated files.
      * Test files therefore run sequentially, and the timeouts are raised to

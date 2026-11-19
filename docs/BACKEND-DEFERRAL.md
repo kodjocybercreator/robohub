@@ -1,20 +1,58 @@
 # Backend deferral — what runs locally, and what the API must own
 
-**Honest status:** this build is a frontend-complete product with a
-browser-persisted store. It is *not* a production system. Everything below is
-either a documented stand-in or an explicit gap.
+**Honest status:** the API now exists (Stages A–C below), but the deployed
+SPA still persists to `localStorage` — the browser does not call it yet.
+Everything in this document is either a documented stand-in or an explicit
+gap; nothing here has been silently promoted.
 
 ---
 
-## Why the backend is deferred
+## Phase 3 status: API landed, client not cut over
 
-Phase 1 + Phase 2 of the project shipped as a frontend-only deliverable so the
-complete product surface (landing, student, lecturer, admin, attendance flow,
-biometrics) could be reviewed end to end without infrastructure. The Express +
-PostgreSQL API is the next phase; the code is structured so only the
-`src/services/*` layer changes.
+| Stage | What it is | State |
+|---|---|---|
+| **A — reads** | `GET /api/health`, `GET /api/state`, hydrate/persist over one `Database` shape (`server/store/*`) | ✅ shipped |
+| **B — auth** | `/api/auth/login`, `/student-login`, `/logout`, `/me`; sessions in `auth_sessions` (migration `0002`), only the SHA-256 hash of the cookie token at rest, PBKDF2 verification, `requireAuth` / `requireRole` / `requirePermission` guards, per-IP failure limiter | ✅ shipped |
+| **C — RPC** | `POST /api/rpc/:method` registry (`server/rpc/*`) that runs the existing `src/services/*` mutators server-side: one advisory-locked transaction per call, hydrate → mutate → persist, permission checked from the registry entry, never from the client | ✅ shipped |
+| **D — client cut-over** | `AuthProvider` calls `/api/auth/*` with `credentials: 'same-origin'`; `src/services/*` writes go through `/api/rpc/:method` instead of `localStorage` | ⏳ **not started** |
+
+Deployment: Vercel serves `api/[...path].ts` — the **only** file in `api/`,
+because Vercel builds every file there into its own function and the Hobby
+plan allows 12 per deployment — which imports the whole Express app from
+`server/`; `DATABASE_URL` is set as a secret for production **and** preview.
+Neon project `robohub`,
+migrations `0001_init` + `0002_auth_sessions` applied, seeded with
+`npm run db:seed` (idempotent, `--force` to reseed — content comes from
+`src/store/seed.ts`, the real class roster).
+
+So today: **the server is real, the client still trusts itself.** Until
+Stage D, sign-in and every write still execute in the browser against
+`localStorage`; the API endpoints are exercised by `server/__tests__/*` (74
+tests, `npm run verify`) and by direct HTTP calls.
+
+### Follow-ups flagged during the build
+
+- Client cut-over of `AuthProvider` (`/api/auth/me`, logout POST,
+  `credentials: 'same-origin'` on every fetch).
+- Move password/PIN hashing to argon2id + server pepper (`@node-rs/argon2`
+  is already a dependency) with re-hash on sign-in.
+- Replace the in-memory rate limiter with a shared store (Redis/Upstash or an
+  `auth_attempts` table) and add an account-keyed bucket alongside the IP one.
+- Row-scoped authorisation: guards authenticate, but a lecturer must only
+  reach their own sections and a student only their own records.
+- Wire `purgeExpiredSessions()` / `revokeSessionsForUser()` to a cron and to
+  password change / admin lock-out.
+- SSE fan-out for the live session table; QR tokens issued server-side.
 
 ---
+
+## Why these stand-ins still describe the running app
+
+Phases 1–2 shipped frontend-only so the whole product surface could be
+reviewed without infrastructure; Phase 3 built the API (stages A–C above).
+Until the client is cut over to it, the deployed SPA still executes the
+service layer in the browser, so every row below is still accurate for the
+app a user opens.
 
 ## What stands in for a server today
 
@@ -106,14 +144,15 @@ PostgreSQL API is the next phase; the code is structured so only the
 
 ## Migration path
 
-1. Create the PostgreSQL schema from `src/store/types.ts` (one table per
-   collection; `STORAGE_VERSION` migrations map to SQL migrations).
-2. Move each `src/services/*` module behind an Express router with identical
-   function signatures — the UI already calls through `update()` /
-   selectors, so the seam is single-point.
-3. Re-implement every `permissions.ts` check as route middleware.
-4. Swap the PBKDF2 verifiers in `store/credentials.ts` for argon2id; issue
-   real sessions.
+1. ✅ Create the PostgreSQL schema from `src/store/types.ts` — one table per
+   collection in `apps/db/migrations/0001_init.sql`.
+2. ✅ Move each `src/services/*` module behind an API surface — Stage C's
+   registry runs the *same* functions, so no logic was duplicated.
+3. ✅ Re-implement every `permissions.ts` check as middleware — the registry
+   entry's `permission` / `roles` are enforced by `requirePermission` /
+   `requireRole` on every call.
+4. ⏳ Swap the PBKDF2 verifiers in `store/credentials.ts` for argon2id; the
+   server sessions already exist (Stage B).
 5. Move face comparison server-side; encrypt templates with KMS keys; delete
    the client-side decode path entirely.
 6. Replace the simulated BLE probe with the native scanner (the `BleProbe`

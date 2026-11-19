@@ -8,7 +8,7 @@
 -- a cookie.
 --
 -- Why this is NOT part of the application state (deliberately absent from
--- apps/web/api/store/schema.ts SPECS):
+-- apps/web/server/store/schema.ts SPECS):
 --   * `hydrate()` loads the whole `Database` for every read and every write, and
 --     `toClientState()` ships that object to the browser. Sessions are not
 --     domain state and are never client-visible, so hydrating them on every

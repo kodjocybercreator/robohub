@@ -143,7 +143,7 @@ export interface SessionIdentity {
   lecturerId?: string | null
 }
 
-/** A verified session, as attached to `req.auth` by `api/auth/guard.ts`. */
+/** A verified session, as attached to `req.auth` by `server/auth/guard.ts`. */
 export interface ActiveSession extends SessionIdentity {
   sessionId: string
   createdAt: string
