@@ -64,13 +64,6 @@ const LECTURERS = [
  * University ID. The fictional sample students are gone.
  */
 
-const PROGRAMMES = [
-  { programme: 'BSc Robotics Engineering', department: 'Robotics Engineering', prefix: 'ROB' },
-  { programme: 'BSc Computer Science', department: 'Computer Science', prefix: 'CSC' },
-  { programme: 'BSc Computer Engineering', department: 'Computer Engineering', prefix: 'CEN' },
-  { programme: 'BSc Mathematics', department: 'Mathematics', prefix: 'MAT' },
-]
-
 export async function buildSeed(): Promise<Database> {
   /* ---------------- Academic calendar ---------------- */
 
@@ -158,26 +151,21 @@ export async function buildSeed(): Promise<Database> {
     })
   }
 
-  const students: Student[] = CLASS_ROSTER.map((member, i) => {
-    const prog = PROGRAMMES[i % PROGRAMMES.length]
-    const universityId = member.indexNumber
-    return {
-      id: uid('stu'),
-      universityId,
-      fullName: member.fullName,
-      universityEmail: `${universityId.toLowerCase()}@robohub.edu.gh`,
-      programme: prog.programme,
-      department: prog.department,
-      // Index numbers ending .25 — 2025 entry, so first-year level.
-      level: 100,
-      pinSet: false,
-      status: 'active' as const,
-      // Registered profile photo for the demo account — display only, it is
-      // never used as (or confused with) biometric data.
-      photoUrl: i === 0 ? images.studentPortraitNotebook : undefined,
-      createdAt: iso(daysAgo(60)),
-    }
-  })
+  const students: Student[] = CLASS_ROSTER.map((member, i) => ({
+    id: uid('stu'),
+    universityId: member.indexNumber,
+    fullName: member.fullName,
+    universityEmail: `${member.indexNumber.toLowerCase()}@robohub.edu.gh`,
+    programme: member.programme,
+    department: member.department,
+    level: member.level,
+    pinSet: false,
+    status: 'active' as const,
+    // Registered profile photo for the demo account — display only, it is
+    // never used as (or confused with) biometric data.
+    photoUrl: i === 0 ? images.studentPortraitNotebook : undefined,
+    createdAt: iso(daysAgo(60)),
+  }))
 
   /*
    * Every student starts with an activated account and the shared class PIN

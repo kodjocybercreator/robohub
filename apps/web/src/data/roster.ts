@@ -11,17 +11,23 @@
 export interface RosterStudent {
   fullName: string
   indexNumber: string
+  programme: string
+  department: string
+  level: number
 }
 
+const ROBOTICS = { programme: 'BSc Robotics Engineering', department: 'Robotics Engineering' }
+const CYBER = { programme: 'BSc Cybersecurity', department: 'Cybersecurity' }
+
 export const CLASS_ROSTER: RosterStudent[] = [
-  { fullName: 'Floyd Aggyei', indexNumber: 'FCM.41.031.023.25' },
-  { fullName: 'Isaac Kwame Logo-Amudzi', indexNumber: 'FCM.41.031.095.25' },
-  { fullName: 'Tazovi Hajara', indexNumber: 'FCM.41.031.129.25' },
-  { fullName: 'Twumasi Sandra', indexNumber: 'FCM.41.031.133.25' },
-  { fullName: 'Hagan Lawrence Tetteh', indexNumber: 'FCM.41.031.082.25' },
-  { fullName: 'Hagan Luis Ethru', indexNumber: 'FCM.41.031.083.25' },
-  { fullName: 'Geoffrey Odjatey Kodjo', indexNumber: 'FCM.41.018.102.25' },
-  { fullName: 'Lemuel Quaye', indexNumber: 'FCM.41.018.154.25' },
+  { fullName: 'Floyd Aggyei', indexNumber: 'FCM.41.031.023.25', ...ROBOTICS, level: 200 },
+  { fullName: 'Isaac Kwame Logo-Amudzi', indexNumber: 'FCM.41.031.095.25', ...ROBOTICS, level: 200 },
+  { fullName: 'Tazovi Hajara', indexNumber: 'FCM.41.031.129.25', ...ROBOTICS, level: 200 },
+  { fullName: 'Twumasi Sandra', indexNumber: 'FCM.41.031.133.25', ...ROBOTICS, level: 200 },
+  { fullName: 'Hagan Lawrence Tetteh', indexNumber: 'FCM.41.031.082.25', ...ROBOTICS, level: 200 },
+  { fullName: 'Hagan Luis Ethru', indexNumber: 'FCM.41.031.083.25', ...ROBOTICS, level: 200 },
+  { fullName: 'Geoffrey Odjatey Kodjo', indexNumber: 'FCM.41.018.102.25', ...CYBER, level: 200 },
+  { fullName: 'Lemuel Quaye', indexNumber: 'FCM.41.018.154.25', ...CYBER, level: 200 },
 ]
 
 /**
