@@ -1,0 +1,51 @@
+# ROBOHUB Attendance — the whole stack in containers.
+#
+#   docker compose up --build          web http://127.0.0.1:5173  api http://127.0.0.1:8787
+#   docker compose run --rm api npx tsx scripts/seed-db.ts
+#   docker compose down                (add -v to delete the database volume)
+#
+# Every published port is bound to 127.0.0.1, so nothing is reachable from the
+# network. The database has no host port at all: only the API talks to it.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: robohub
+      POSTGRES_PASSWORD: robohub
+      POSTGRES_DB: robohub
+    volumes:
+      - robohub-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U robohub -d robohub']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./apps/web
+    environment:
+      # Service name `db` resolves on the compose network; the password is the
+      # throwaway one above, for a local stack only.
+      DATABASE_URL: postgresql://robohub:robohub@db:5432/robohub
+      PORT: '8787'
+      HOST: 0.0.0.0
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8787:8787'
+
+  web:
+    build: ./apps/web
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+    environment:
+      # Vite proxies /api/* here (see server.proxy in vite.config.ts), so the
+      # browser sees one origin and the session cookie works.
+      API_PROXY_TARGET: http://api:8787
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:5173:5173'
+
+volumes:
+  robohub-db:

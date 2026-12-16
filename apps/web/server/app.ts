@@ -1,32 +1,42 @@
 /**
  * The ROBOHUB API — one Express app behind one Vercel function.
  *
- * Stage A exposes reads only:
- *   GET /api/health   liveness + database round-trip
- *   GET /api/state    the full application state, redacted for the browser
+ * Routes
+ *   GET  /api/health                  liveness + database round-trip
+ *   GET  /api/state                   full application state (session required)
+ *   GET  /api/public/state            class + settings summary for the public pages
+ *   POST /api/state/commit            the browser's write path (session required)
+ *   POST /api/enrolments/join         one student joins a class from an invite link
+ *   POST /api/auth/login              staff sign-in  { email, password }
+ *   POST /api/auth/student-login      student sign-in { universityId, pin }
+ *   POST /api/auth/activate           first-time student account
+ *   POST /api/auth/password           change your own PIN or password
+ *   POST /api/auth/logout             revoke the session, clear the cookie (204)
+ *   GET  /api/auth/me                 the signed-in identity, or 401
+ *   POST /api/rpc/:method             typed server methods (Stage C registry)
+ *   GET  /api/cron/maintenance        expired sessions + biometric retention
  *
- * Stage B adds authentication (`server/auth/*`), mounted here under `/api/auth`:
- *   POST /api/auth/login          staff sign-in  { email, password }
- *   POST /api/auth/student-login  student sign-in { universityId, pin }
- *   POST /api/auth/logout         revoke the session, clear the cookie (204)
- *   GET  /api/auth/me             the signed-in identity, or 401
- * Sessions live in `auth_sessions` (apps/db/migrations/0002_auth_sessions.sql),
- * which is deliberately outside the state layer: the cookie carries an opaque
- * 256-bit token, the table stores only its SHA-256 hash, and every authenticated
- * request resolves it through `server/auth/session.ts`. `server/auth/guard.ts` exports
- * `requireAuth` / `requireRole` / `requirePermission` (`can()` from
- * `@/store/permissions`) for the routes that need them.
+ * Sessions live in `auth_sessions`; the cookie is `HttpOnly` and carries only an
+ * opaque token, of which the table stores a SHA-256 hash.
  *
- * Stage C adds the RPC registry that runs the service layer's existing mutators
- * server-side, guarded by those middleware. Every route answers JSON and never
- * leaks a driver/SQL error to the client.
+ * Two rules hold on every route: the server never leaks a driver or SQL message
+ * to the client, and authorisation is decided here, never by the browser.
  */
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
+import { normaliseIndexNumber } from '@/data/roster'
+import { purgeExpiredAttempts } from '@/services/biometrics'
+import { ServiceError } from '@/services/core'
+import { enrolStudent, resolveInvitation } from '@/services/enrolments'
+import { requireAuth } from './auth/guard'
+import { rejectIfRateLimited } from './auth/rate-limit'
 import { createAuthRouter } from './auth/routes'
+import { purgeExpiredSessions } from './auth/session'
+import { getPool, withTransaction } from './db'
 import { rpcRouter } from './rpc/routes'
-import { getPool } from './db'
-import { hydrate, toClientState } from './store/state'
+import { applyChanges } from './store/commit'
+import { toPublicState } from './store/public-state'
+import { hydrate, lockState, persistChanges, toClientState } from './store/state'
 
 /**
  * Vercel may hand the function the full path (`/api/health`) or the path with
@@ -74,6 +84,21 @@ function readJsonBody(req: Request, res: Response, next: NextFunction): void {
   })
 }
 
+/** A trimmed string field of the request body, or null when unusable. */
+function text(body: unknown, key: string, maxLength: number): string | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null
+  const value = (body as Record<string, unknown>)[key]
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > maxLength) return null
+  return trimmed
+}
+
+/** Answer a service refusal: 403 for an ownership refusal, 400 otherwise. */
+function serviceRefusal(res: Response, error: ServiceError): void {
+  res.status(error.code === 'forbidden' ? 403 : 400).json({ error: error.message })
+}
+
 export function createApp(): express.Express {
   const app = express()
   app.disable('x-powered-by')
@@ -94,11 +119,140 @@ export function createApp(): express.Express {
 
   /* -------------------------------- state ------------------------------- */
 
-  app.get(paths('/api/state'), async (_req, res, next) => {
+  // The full state carries names, contact details and the audit trail, so it is
+  // only served to a signed-in session. Signed-out pages use the public state.
+  app.get(paths('/api/state'), requireAuth, async (_req, res, next) => {
     try {
       const db = await hydrate()
       res.setHeader('Cache-Control', 'no-store')
       res.json(toClientState(db))
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  app.get(paths('/api/public/state'), async (_req, res, next) => {
+    try {
+      const db = await hydrate()
+      res.setHeader('Cache-Control', 'no-store')
+      res.json(toPublicState(db))
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  /* ---------------------------- state writes ---------------------------- */
+
+  // POST /api/state/commit — the browser's write path. Session required; the
+  // role decides which collections may be touched (server/store/commit.ts).
+  app.post(paths('/api/state/commit'), requireAuth, async (req, res, next) => {
+    const identity = req.auth
+    if (!identity) {
+      res.status(401).json({ error: 'Not signed in.' })
+      return
+    }
+    try {
+      const counts = await withTransaction(async (client) => {
+        await lockState(client)
+        return applyChanges(client, identity, req.body)
+      })
+      res.json({ ok: true, ...counts })
+    } catch (error) {
+      if (error instanceof ServiceError) {
+        serviceRefusal(res, error)
+        return
+      }
+      next(error)
+    }
+  })
+
+  /* ----------------------------- enrolment ------------------------------ */
+
+  /**
+   * A student who is not signed in joins a class from an invitation link.
+   *
+   * The index number and full name are compared here against the roster, not in
+   * the browser, so the public page never downloads the student list. The link
+   * is checked first (a dead link is refused before any lookup), and the
+   * enrolment runs through the same service the registry uses for a signed-in
+   * student, inside one locked transaction.
+   */
+  app.post(paths('/api/enrolments/join'), async (req, res, next) => {
+    if (!rejectIfRateLimited(req, res)) return
+
+    const token = text(req.body, 'token', 200)
+    const typedId = text(req.body, 'universityId', 64)
+    const fullName = text(req.body, 'fullName', 160)
+    const normalised = typedId ? normaliseIndexNumber(typedId) : ''
+    if (!token || !fullName || !normalised) {
+      res.status(400).json({ error: 'Index number, full name and link are required.' })
+      return
+    }
+
+    try {
+      const outcome = await withTransaction(async (client) => {
+        await lockState(client)
+        const before = await hydrate(client)
+        // Refuse a revoked, closed or expired link before looking anybody up.
+        resolveInvitation(before, token)
+
+        const student = before.students.find(
+          (row) => normaliseIndexNumber(row.universityId) === normalised,
+        )
+        if (!student) throw new ServiceError('We could not find that index number.')
+        if (fullName.toLowerCase() !== student.fullName.trim().toLowerCase()) {
+          throw new ServiceError('The full name does not match the university record.')
+        }
+
+        const draft = structuredClone(before)
+        const result = enrolStudent(draft, token, student.id, {
+          id: student.userId ?? student.id,
+          role: 'student',
+          name: student.fullName,
+        })
+        await persistChanges(client, before, draft)
+        return result
+      })
+
+      res.json({ ok: true, status: outcome.status, message: outcome.message })
+    } catch (error) {
+      if (error instanceof ServiceError) {
+        serviceRefusal(res, error)
+        return
+      }
+      next(error)
+    }
+  })
+
+  /* ------------------------------ maintenance --------------------------- */
+
+  /**
+   * Scheduled housekeeping: drop expired sessions and apply the biometric
+   * retention policy. Vercel Cron calls this with `Authorization: Bearer
+   * <CRON_SECRET>`; without the secret the route refuses everything, so an
+   * unset variable can never expose the job.
+   */
+  app.get(paths('/api/cron/maintenance'), async (req, res, next) => {
+    const secret = process.env.CRON_SECRET
+    if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+      res.status(401).json({ error: 'Not authorised.' })
+      return
+    }
+    try {
+      const sessions = await purgeExpiredSessions()
+      const attempts = await withTransaction(async (client) => {
+        await lockState(client)
+        const before = await hydrate(client)
+        const draft = structuredClone(before)
+        const removed = purgeExpiredAttempts(draft, {
+          id: 'system',
+          role: 'super_admin',
+          name: 'Retention policy',
+        })
+        await persistChanges(client, before, draft)
+        return removed
+      })
+      res.json({ ok: true, sessions, attempts })
     } catch (error) {
       next(error)
     }

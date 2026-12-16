@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -15,11 +15,10 @@ import { Field, FormError, Input } from '@/components/ui/Form'
 import { useStore } from '@/store/StoreProvider'
 import { useAuth } from '@/store/AuthProvider'
 import { useToast } from '@/components/ui/Toast'
-import { resolveInvitation, enrolStudent } from '@/services/enrolments'
-import { ServiceError } from '@/services/core'
+import { postJson, rpc } from '@/lib/api'
+import { resolveInvitation } from '@/services/enrolments'
 import { formatDate, formatRelative, DAY_NAMES } from '@/lib/format'
 import { images, imageAlt } from '@/data/images'
-import { matchesIndexNumber } from '@/data/roster'
 
 /**
  * Public enrolment page reached from a class invitation link.
@@ -29,7 +28,7 @@ import { matchesIndexNumber } from '@/data/roster'
  */
 export default function EnrolPage() {
   const { token = '' } = useParams()
-  const { db, update } = useStore()
+  const { db, refresh } = useStore()
   const { session } = useAuth()
   const toast = useToast()
 
@@ -45,17 +44,6 @@ export default function EnrolPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<{ status: string; message: string } | null>(null)
-  const counted = useRef(false)
-
-  // Count the visit once per mount.
-  useEffect(() => {
-    if (!resolved || counted.current) return
-    counted.current = true
-    update((d) => {
-      const inv = d.invitations.find((i) => i.id === resolved.invitation.id)
-      if (inv) inv.viewCount += 1
-    })
-  }, [resolved, update])
 
   const section = resolved ? db.sections.find((s) => s.id === resolved.sectionId) : undefined
   const course = section ? db.courses.find((c) => c.id === section.courseId) : undefined
@@ -78,18 +66,15 @@ export default function EnrolPage() {
     setError('')
     setBusy(true)
     try {
-      const result = update((d) => {
-        const student = d.students.find((s) => matchesIndexNumber(universityId, s.universityId))
-        if (!student) throw new ServiceError('We could not find that index number.')
-        if (fullName.trim().toLowerCase() !== student.fullName.toLowerCase()) {
-          throw new ServiceError('The full name does not match the university record.')
-        }
-        return enrolStudent(d, token, student.id, {
-          id: student.userId ?? student.id,
-          role: 'student',
-          name: student.fullName,
-        })
-      })
+      /*
+       * The server compares the index number and the name against the roster, so
+       * an invitation link never downloads the student list — and the check
+       * cannot be skipped by editing the page.
+       */
+      const result = await postJson<{ status: string; message: string }>(
+        '/api/enrolments/join',
+        { token, universityId, fullName },
+      )
       setDone({ status: result.status, message: result.message })
       toast.success('Enrolment submitted', result.message)
     } catch (err) {
@@ -104,14 +89,11 @@ export default function EnrolPage() {
     setError('')
     setBusy(true)
     try {
-      const result = update((d) =>
-        enrolStudent(d, token, session.studentId!, {
-          id: session.userId,
-          role: session.role,
-          name: session.displayName,
-        }),
-      )
+      const result = await rpc<{ status: string; message: string }>('enrolments.join', {
+        token,
+      })
       setDone({ status: result.status, message: result.message })
+      await refresh()
       toast.success('Enrolment submitted', result.message)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Enrolment failed.')

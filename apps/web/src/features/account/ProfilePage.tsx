@@ -20,8 +20,6 @@ import { Field, FormError, Input } from '@/components/ui/Form'
 import { useAuth, useCurrentUser } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
-import { uid } from '@/store/db'
-import { createSecret, verifySecret } from '@/store/credentials'
 import {
   deleteFaceTemplate,
   faceEnrolmentFor,
@@ -37,7 +35,7 @@ import { isFaceScanAvailable } from '@/lib/hardware'
  * audit-logged so credential changes are traceable.
  */
 export default function ProfilePage() {
-  const { session } = useAuth()
+  const { session, changeCredential } = useAuth()
   const { user, student, lecturer } = useCurrentUser()
   const { db, update, resetData } = useStore()
   const toast = useToast()
@@ -67,70 +65,32 @@ export default function ProfilePage() {
   const faceEnrolment = student ? faceEnrolmentFor(db, student.id) : null
   const enrolled = student ? isFaceEnrolled(db, student.id) : false
 
-  async function changeCredential(e: React.FormEvent) {
+  async function submitCredential(e: React.FormEvent) {
     e.preventDefault()
     setError('')
 
     if (!session) return
-    if (next.length < 4) return setError(isStudent ? 'Choose a PIN of at least 4 digits.' : 'Use a password of at least 8 characters.')
+    if (next.length < 4) {
+      return setError(
+        isStudent
+          ? 'Choose a PIN of at least 4 digits.'
+          : 'Use a password of at least 8 characters.',
+      )
+    }
     if (next !== confirm) return setError('The two entries do not match.')
 
     setBusy(true)
     try {
-      if (isStudent && student) {
-        if (!(await verifySecret(current.trim(), student.pinSalt, student.pinHash))) {
-          throw new Error('Your current PIN is incorrect.')
-        }
-        const verifier = await createSecret(next.trim())
-        update((d) => {
-          const target = d.students.find((s) => s.id === student.id)
-          if (!target) return
-          target.pinHash = verifier.hash
-          target.pinSalt = verifier.salt
-          target.pinSet = true
-          const account = d.users.find((u) => u.id === target.userId)
-          if (account) {
-            account.passwordHash = verifier.hash
-            account.passwordSalt = verifier.salt
-          }
-          d.audit.unshift({
-            id: uid('aud'),
-            actorId: session.userId,
-            actorRole: 'student',
-            actorName: session.displayName,
-            action: 'student.pin_change',
-            entity: 'student',
-            entityId: student.id,
-            detail: 'Student changed their own PIN',
-            createdAt: new Date().toISOString(),
-          })
-        })
-        toast.success('PIN updated', 'Use your new PIN the next time you sign in.')
-      } else {
-        if (!user || !(await verifySecret(current, user.passwordSalt, user.passwordHash))) {
-          throw new Error('Your current password is incorrect.')
-        }
-        const verifier = await createSecret(next)
-        update((d) => {
-          const account = d.users.find((u) => u.id === session.userId)
-          if (!account) return
-          account.passwordHash = verifier.hash
-          account.passwordSalt = verifier.salt
-          d.audit.unshift({
-            id: uid('aud'),
-            actorId: session.userId,
-            actorRole: session.role,
-            actorName: session.displayName,
-            action: 'account.password_change',
-            entity: 'user',
-            entityId: account.id,
-            detail: 'Credential changed by the account holder',
-            createdAt: new Date().toISOString(),
-          })
-        })
-        toast.success('Password updated', 'Use your new password the next time you sign in.')
-      }
-
+      /*
+       * The server verifies the current credential against the stored verifier
+       * and hashes the new one. This browser holds neither, so the check cannot
+       * be fooled by editing the page.
+       */
+      await changeCredential(current, next)
+      toast.success(
+        isStudent ? 'PIN updated' : 'Password updated',
+        `Use your new ${isStudent ? 'PIN' : 'password'} the next time you sign in.`,
+      )
       setCurrent('')
       setNext('')
       setConfirm('')
@@ -140,7 +100,6 @@ export default function ProfilePage() {
       setBusy(false)
     }
   }
-
   return (
     <div className="space-y-6">
       <div className="grid gap-5 lg:grid-cols-3">
@@ -204,7 +163,7 @@ export default function ProfilePage() {
               actions={<ShieldCheck className="size-5 text-success" aria-hidden="true" />}
             />
             <CardBody>
-              <form onSubmit={changeCredential} className="max-w-lg space-y-4" noValidate>
+              <form onSubmit={submitCredential} className="max-w-lg space-y-4" noValidate>
                 <FormError message={error} />
 
                 <Field label={isStudent ? 'Current PIN' : 'Current password'} htmlFor="cur" required>

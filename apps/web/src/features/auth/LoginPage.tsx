@@ -6,11 +6,9 @@ import { Button } from '@/components/ui/Button'
 import { Field, FormError, Input } from '@/components/ui/Form'
 import { useAuth } from '@/store/AuthProvider'
 import { useToast } from '@/components/ui/Toast'
-import { useStore } from '@/store/StoreProvider'
 
 export default function LoginPage() {
   const { session, signInStaff, can } = useAuth()
-  const { db } = useStore()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -33,13 +31,13 @@ export default function LoginPage() {
     setError('')
     setBusy(true)
     try {
-      await signInStaff(email, password)
+      const signedIn = await signInStaff(email, password)
       const target = (location.state as { from?: string } | null)?.from
-      const role = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())?.role
+      const role = signedIn?.role
       toast.success('Welcome back', 'You are signed in.')
-      navigate(target ?? (role === 'admin' || role === 'super_admin' ? '/admin' : '/lecturer'), {
-        replace: true,
-      })
+      const home =
+        role === 'student' ? '/student' : role === 'admin' || role === 'super_admin' ? '/admin' : '/lecturer'
+      navigate(target ?? home, { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed.')
     } finally {

@@ -3,6 +3,8 @@
  *
  *   POST /api/auth/login          { email, password }
  *   POST /api/auth/student-login  { universityId, pin }
+ *   POST /api/auth/activate       { universityId, fullName, pin }   first-time student
+ *   POST /api/auth/password       { current, next }                 signed-in only
  *   POST /api/auth/logout         (no body)
  *   GET  /api/auth/me             (session cookie)
  *
@@ -22,7 +24,9 @@ import type { Request, Response } from 'express'
 import { normaliseIndexNumber } from '@/data/roster'
 import { createSecret, isCurrentHash, verifySecret } from '@/store/credentials'
 import type { Role } from '@/store/types'
-import { query } from '../db'
+import { query, withTransaction } from '../db'
+import { lockState } from '../store/state'
+import { requireAuth } from './guard'
 import {
   rejectIfRateLimited,
   signInLimiter,
@@ -70,6 +74,11 @@ function text(body: Body, key: string, maxLength: number): string | null {
 /** Refuse before touching the database: the body is the only untrusted input. */
 function badRequest(res: Response, error: string): void {
   res.status(400).json({ error })
+}
+
+/** 20 hex characters — the same id shape the SPA's `uid()` produces. */
+function randomId(): string {
+  return crypto.randomUUID().replace(/-/g, '').slice(0, 20)
 }
 
 /* ------------------------------------------------------------------ */
@@ -257,6 +266,234 @@ async function studentLogin(req: Request, res: Response): Promise<void> {
   })
 }
 
+/**
+ * First-time student activation.
+ *
+ * The browser used to hash the PIN itself and write the row into
+ * `localStorage`; credentials now never leave the server, so this is where the
+ * PIN is hashed and the account row created. Same rules as before: the student
+ * must already be on the roster, the full name must match it, and an activated
+ * ID is refused so nobody can reset a classmate's PIN by re-activating.
+ */
+async function activate(req: Request, res: Response): Promise<void> {
+  if (!rejectIfRateLimited(req, res)) return
+
+  const body = asObject(req.body)
+  if (!body) return badRequest(res, 'Request body must be a JSON object.')
+
+  const typedId = text(body, 'universityId', 64)
+  const fullName = text(body, 'fullName', 160)
+  const pin = text(body, 'pin', 12)
+  if (!typedId || !fullName || !pin) {
+    return badRequest(res, 'Index number, full name and PIN are required.')
+  }
+  if (pin.length < 4) return badRequest(res, 'Choose a PIN of at least 4 digits.')
+
+  const normalised = normaliseIndexNumber(typedId)
+  if (!normalised) return badRequest(res, 'Index number, full name and PIN are required.')
+
+  const rows = await query(
+    `SELECT id, user_id, university_id, full_name, university_email, pin_set, status
+       FROM students
+      WHERE upper(regexp_replace(university_id, '[^A-Za-z0-9]', '', 'g')) = $1
+      ORDER BY id
+      LIMIT 2`,
+    [normalised],
+  )
+
+  if (rows.length > 1) {
+    console.error('[api] ambiguous index number on activation', normalised)
+    res.status(409).json({
+      error: 'That index number matches more than one student record. Contact your lecturer.',
+    })
+    return
+  }
+
+  const student = rows[0] as unknown as StudentRow | undefined
+  if (!student) {
+    res.status(404).json({ error: 'We could not find that index number. Contact your lecturer.' })
+    return
+  }
+  if (student.pin_set) {
+    res.status(409).json({ error: 'This ID already has an account. Please sign in instead.' })
+    return
+  }
+  if (student.status !== 'active') {
+    res.status(403).json({ error: 'This student record is not active. Contact your lecturer.' })
+    return
+  }
+  if (fullName.trim().toLowerCase() !== student.full_name.trim().toLowerCase()) {
+    res.status(400).json({ error: 'The full name does not match the university record.' })
+    return
+  }
+
+  const verifier = await createSecret(pin.trim())
+  const userId = `usr_${randomId()}`
+
+  await withTransaction(async (client) => {
+    await lockState(client)
+    await client.query(
+      `INSERT INTO users (id, email, password_hash, password_salt, role, status, display_name, created_at)
+       VALUES ($1, $2, $3, $4, 'student', 'active', $5, now())`,
+      [userId, student.university_email, verifier.hash, verifier.salt, student.full_name],
+    )
+    await client.query(
+      `UPDATE students SET pin_hash = $2, pin_salt = $3, pin_set = true, user_id = $4 WHERE id = $1`,
+      [student.id, verifier.hash, verifier.salt, userId],
+    )
+    await client.query(
+      `INSERT INTO audit_log (id, actor_id, actor_role, actor_name, action, entity, entity_id, detail, created_at)
+       VALUES ($1, $2, 'student', $3, 'student.activate', 'student', $4, $5, now())`,
+      [
+        `aud_${randomId()}`,
+        userId,
+        student.full_name,
+        student.id,
+        `Activated account for ${student.university_id}`,
+      ],
+    )
+  })
+
+  signInLimiter.reset(clientIp(req))
+  await issueSession(req, res, { userId, role: 'student', studentId: student.id })
+
+  res.json({
+    student: {
+      id: student.id,
+      universityId: student.university_id,
+      fullName: student.full_name,
+      email: student.university_email,
+    },
+  })
+}
+
+/**
+ * Change your own credential.
+ *
+ * The old secret is verified here (the browser no longer holds a verifier), the
+ * new one is hashed here, and a student's PIN is mirrored onto their `users` row
+ * so a staff-scoped sign-in cannot drift from the portal PIN.
+ */
+async function changeCredential(req: Request, res: Response): Promise<void> {
+  if (!rejectIfRateLimited(req, res)) return
+
+  const identity = req.auth
+  if (!identity) {
+    res.status(401).json({ error: 'Not signed in.' })
+    return
+  }
+
+  const body = asObject(req.body)
+  if (!body) return badRequest(res, 'Request body must be a JSON object.')
+
+  const current = text(body, 'current', 200)
+  const next = text(body, 'next', 200)
+  if (!current || !next) return badRequest(res, 'The current and new credentials are required.')
+  if (next.length < 4) return badRequest(res, 'Choose a PIN of at least 4 digits.')
+
+  /* ------------------------------------- student: the PIN lives on the roster row */
+  if (identity.studentId) {
+    const rows = await query('SELECT id, user_id, full_name, pin_hash, pin_salt FROM students WHERE id = $1', [
+      identity.studentId,
+    ])
+    const student = rows[0]
+    if (!student) {
+      res.status(401).json({ error: 'Not signed in.' })
+      return
+    }
+
+    const matches = await verifySecret(
+      current.trim(),
+      typeof student.pin_salt === 'string' ? student.pin_salt : undefined,
+      typeof student.pin_hash === 'string' ? student.pin_hash : undefined,
+    )
+    if (!matches) {
+      signInLimiter.record(clientIp(req))
+      res.status(400).json({ error: 'Your current PIN is incorrect.' })
+      return
+    }
+
+    const verifier = await createSecret(next.trim())
+    const accountId = typeof student.user_id === 'string' ? student.user_id : null
+
+    await withTransaction(async (client) => {
+      await lockState(client)
+      await client.query(
+        'UPDATE students SET pin_hash = $2, pin_salt = $3, pin_set = true WHERE id = $1',
+        [identity.studentId, verifier.hash, verifier.salt],
+      )
+      if (accountId) {
+        await client.query('UPDATE users SET password_hash = $2, password_salt = $3 WHERE id = $1', [
+          accountId,
+          verifier.hash,
+          verifier.salt,
+        ])
+      }
+      await client.query(
+        `INSERT INTO audit_log (id, actor_id, actor_role, actor_name, action, entity, entity_id, detail, created_at)
+         VALUES ($1, $2, 'student', $3, 'student.pin_change', 'student', $4, $5, now())`,
+        [
+          `aud_${randomId()}`,
+          identity.userId,
+          String(student.full_name),
+          identity.studentId,
+          'Student changed their own PIN',
+        ],
+      )
+    })
+
+    signInLimiter.reset(clientIp(req))
+    res.json({ ok: true })
+    return
+  }
+
+  /* ------------------------------------------- staff: the password lives on users */
+  const rows = await query('SELECT id, display_name, password_hash, password_salt FROM users WHERE id = $1', [
+    identity.userId,
+  ])
+  const account = rows[0]
+  if (!account) {
+    res.status(401).json({ error: 'Not signed in.' })
+    return
+  }
+
+  const matches = await verifySecret(
+    current,
+    typeof account.password_salt === 'string' ? account.password_salt : undefined,
+    typeof account.password_hash === 'string' ? account.password_hash : undefined,
+  )
+  if (!matches) {
+    signInLimiter.record(clientIp(req))
+    res.status(400).json({ error: 'Your current password is incorrect.' })
+    return
+  }
+
+  const verifier = await createSecret(next)
+
+  await withTransaction(async (client) => {
+    await lockState(client)
+    await client.query('UPDATE users SET password_hash = $2, password_salt = $3 WHERE id = $1', [
+      identity.userId,
+      verifier.hash,
+      verifier.salt,
+    ])
+    await client.query(
+      `INSERT INTO audit_log (id, actor_id, actor_role, actor_name, action, entity, entity_id, detail, created_at)
+       VALUES ($1, $2, $3, $4, 'account.password_change', 'user', $2, $5, now())`,
+      [
+        `aud_${randomId()}`,
+        identity.userId,
+        identity.role,
+        String(account.display_name),
+        'Credential changed by the account holder',
+      ],
+    )
+  })
+
+  signInLimiter.reset(clientIp(req))
+  res.json({ ok: true })
+}
+
 async function logout(req: Request, res: Response): Promise<void> {
   // Idempotent by design: no cookie, stale cookie and live cookie all end 204.
   await revokeSession(req, res)
@@ -348,6 +585,8 @@ export function createAuthRouter(): Router {
 
   router.post('/login', handle(login))
   router.post('/student-login', handle(studentLogin))
+  router.post('/activate', handle(activate))
+  router.post('/password', requireAuth, handle(changeCredential))
   router.post('/logout', handle(logout))
   router.get('/me', handle(me))
 

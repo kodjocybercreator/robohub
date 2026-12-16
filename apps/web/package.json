@@ -11,6 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:seed": "tsx scripts/seed-db.ts",
+    "db:push": "tsx scripts/db-push.ts",
+    "api:dev": "tsx scripts/serve-api.ts",
+    "db:import-admitted": "tsx scripts/import-admitted.ts",
     "verify": "npm run typecheck && oxlint && vitest run && node scripts/find-nested-links.cjs",
     "audit:nested-links": "node scripts/find-nested-links.cjs",
     "preview": "vite preview"

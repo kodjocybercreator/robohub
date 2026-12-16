@@ -15,10 +15,11 @@ import { EmptyState, StatCard, Avatar } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
+import { rpc } from '@/lib/api'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
-import { createLecturer, updateLecturer, type LecturerInput } from '@/services/admin'
+import { updateLecturer, type LecturerInput } from '@/services/admin'
 import { ServiceError, type Actor } from '@/services/core'
 import { downloadCsv } from '@/lib/export'
 import { formatDate } from '@/lib/format'
@@ -40,7 +41,7 @@ const emptyForm: LecturerInput = {
 
 export default function Lecturers() {
   const { session } = useAuth()
-  const { db, update } = useStore()
+  const { db, update, refresh } = useStore()
   const toast = useToast()
 
   const [query, setQuery] = useState('')
@@ -128,7 +129,13 @@ export default function Lecturers() {
         await update((d) => updateLecturer(d, editing.id, form, actor))
         toast.success('Lecturer updated', form.fullName)
       } else {
-        const created = await update((d) => createLecturer(d, form, actor))
+        // Created on the server: the account row carries a hashed password,
+        // and a client commit may never write a credential column.
+        const created = await rpc<{ fullName: string; email: string }>(
+          'admin.lecturerCreate',
+          { ...form },
+        )
+        await refresh()
         toast.success(
           'Lecturer added',
           `${created.fullName} can sign in with ${created.email} and the default password Lecturer@123.`,

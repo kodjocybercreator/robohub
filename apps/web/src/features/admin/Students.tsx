@@ -18,10 +18,11 @@ import { EmptyState, StatCard, Avatar } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Field, FormError, Input, Select } from '@/components/ui/Form'
 import { Pagination, paginate } from '@/components/ui/Pagination'
+import { rpc } from '@/lib/api'
 import { useAuth } from '@/store/AuthProvider'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
-import { createStudent, resetStudentPin, updateStudent, type StudentInput } from '@/services/admin'
+import { createStudent, updateStudent, type StudentInput } from '@/services/admin'
 import { ServiceError, type Actor } from '@/services/core'
 import { downloadCsv } from '@/lib/export'
 import { formatDate } from '@/lib/format'
@@ -47,7 +48,7 @@ const emptyForm: StudentInput & { status: Student['status'] } = {
 
 export default function Students() {
   const { session } = useAuth()
-  const { db, update } = useStore()
+  const { db, update, refresh } = useStore()
   const toast = useToast()
 
   const [query, setQuery] = useState('')
@@ -179,7 +180,9 @@ export default function Students() {
     }
     setBusy(true)
     try {
-      await update((d) => resetStudentPin(d, pinTarget.id, pin.trim(), actor))
+      // Hashed and stored by the server; the PIN never leaves this call as text.
+      await rpc('admin.studentResetPin', { studentId: pinTarget.id, pin: pin.trim() })
+      await refresh()
       toast.success(
         pinTarget.pinSet ? 'PIN reset' : 'Account activated',
         `${pinTarget.universityId} can now sign in with the new PIN.`,

@@ -72,7 +72,19 @@ export function logAudit(
   if (draft.audit.length > AUDIT_LIMIT) draft.audit.length = AUDIT_LIMIT
 }
 
-/** Create an in-app notification for a user or an entire role. */
+/** The id a role signs in with, as `AuthProvider` / `auth/student-login` resolve it. */
+export function accountIdFor(draft: Database, studentId: string): string {
+  return draft.students.find((student) => student.id === studentId)?.userId ?? studentId
+}
+
+/**
+ * Create an in-app notification for a user or an entire role.
+ *
+ * A student who has not activated an account has no `users` row, so a
+ * notification addressed to the roster id would be stored where no screen can
+ * read it (a signed-in student is resolved through their `users` row). It is
+ * skipped instead of written: the audit trail still records what happened.
+ */
 export function notify(
   draft: Database,
   input: {
@@ -84,6 +96,8 @@ export function notify(
     href?: string
   },
 ): void {
+  if (input.role === 'student' && !draft.users.some((user) => user.id === input.userId)) return
+
   const row: AppNotification = {
     id: uid('ntf'),
     read: false,

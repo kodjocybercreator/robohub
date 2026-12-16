@@ -24,7 +24,7 @@ import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
 import { saveSettings } from '@/services/admin'
 import type { Actor } from '@/services/core'
-import { STORAGE_KEY, STORAGE_VERSION } from '@/store/db'
+import { STORAGE_VERSION } from '@/store/db'
 import { formatDate } from '@/lib/format'
 
 const ease = [0.22, 1, 0.36, 1] as const
@@ -431,12 +431,12 @@ export default function SettingsPage() {
   function resetDemo() {
     if (
       !window.confirm(
-        'Reset all data? Every record you have created or changed is replaced by the original dataset. This cannot be undone.',
+        'Reload the data from the server? You get the latest saved data. Nothing is deleted.',
       )
     )
       return
     resetData()
-    toast.info('Data reset', 'The original dataset has been restored.')
+    toast.info('Data reloaded', 'The latest data has been read from the server.')
     setTimeout(() => window.location.reload(), 600)
   }
 
@@ -613,16 +613,16 @@ export default function SettingsPage() {
               className="group rounded-xl border border-danger/30 bg-danger-soft px-4 py-3.5 text-left transition-colors hover:border-danger/60"
             >
               <RotateCcw className="size-4 text-danger" aria-hidden="true" />
-              <p className="mt-2 text-sm font-semibold text-ink">Reset data</p>
+              <p className="mt-2 text-sm font-semibold text-ink">Reload data</p>
               <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Discard your changes and rebuild the original dataset.
+                Re-read every record from the server.
               </p>
             </button>
           </div>
 
           <div className="rounded-xl border border-line bg-cream px-4 py-3 text-xs leading-relaxed text-muted">
             <FileJson className="mr-1.5 inline size-3.5 text-brand" aria-hidden="true" />
-            Storage key <code className="rounded bg-white px-1 py-0.5">{STORAGE_KEY}</code> ·
+            Database <code className="rounded bg-white px-1 py-0.5">PostgreSQL</code> ·
             format version {STORAGE_VERSION} · snapshot taken {formatDate(new Date().toISOString())} ·{' '}
             {db.users.length} accounts, {db.sections.length} classes, {db.records.length} attendance
             records.

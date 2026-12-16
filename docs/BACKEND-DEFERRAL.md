@@ -1,9 +1,9 @@
 # Backend deferral — what runs locally, and what the API must own
 
-**Honest status:** the API now exists (Stages A–C below), but the deployed
-SPA still persists to `localStorage` — the browser does not call it yet.
-Everything in this document is either a documented stand-in or an explicit
-gap; nothing here has been silently promoted.
+**Honest status:** the API exists (Stages A–D below) and the SPA uses it —
+state is read from `/api/state`, edits are committed to `/api/state/commit`, and
+sign-in is a server session. What is still a stand-in is documented below and
+nothing here has been silently promoted.
 
 ---
 
@@ -14,7 +14,7 @@ gap; nothing here has been silently promoted.
 | **A — reads** | `GET /api/health`, `GET /api/state`, hydrate/persist over one `Database` shape (`server/store/*`) | ✅ shipped |
 | **B — auth** | `/api/auth/login`, `/student-login`, `/logout`, `/me`; sessions in `auth_sessions` (migration `0002`), only the SHA-256 hash of the cookie token at rest, PBKDF2 verification, `requireAuth` / `requireRole` / `requirePermission` guards, per-IP failure limiter | ✅ shipped |
 | **C — RPC** | `POST /api/rpc/:method` registry (`server/rpc/*`) that runs the existing `src/services/*` mutators server-side: one advisory-locked transaction per call, hydrate → mutate → persist, permission checked from the registry entry, never from the client | ✅ shipped |
-| **D — client cut-over** | `AuthProvider` calls `/api/auth/*` with `credentials: 'same-origin'`; `src/services/*` writes go through `/api/rpc/:method` instead of `localStorage` | ⏳ **not started** |
+| **D — client cut-over** | No `localStorage`: `StoreProvider` reads `GET /api/state` and commits changed rows to `POST /api/state/commit` (role-scoped tables, credentials dropped); `AuthProvider` calls `/api/auth/*` with the `HttpOnly` cookie; credentials and authority-sensitive writes use `/api/auth/activate`, `/api/auth/password` and `/api/rpc/:method` | ✅ shipped, with the limits below |
 
 Deployment: Vercel serves `api/index.ts` — the **only** file in `api/`,
 because Vercel builds every file there into its own function and the Hobby
@@ -28,10 +28,18 @@ migrations `0001_init` + `0002_auth_sessions` applied, seeded with
 `npm run db:seed` (idempotent, `--force` to reseed — content comes from
 `src/store/seed.ts`, the real class roster).
 
-So today: **the server is real, the client still trusts itself.** Until
-Stage D, sign-in and every write still execute in the browser against
-`localStorage`; the API endpoints are exercised by `server/__tests__/*` (74
-tests, `npm run verify`) and by direct HTTP calls.
+So today: **the server is the only store, but it is not the only judge.** An
+ordinary edit still runs the service layer in the browser — the same functions
+Stage C runs server-side — and the commit route stores the rows that edit
+produced. The server decides *who* is writing, *which tables* their role may
+write, that a student may only write their own records, check-ins and
+enrolments, and that `pin_hash`, `pin_salt`, `password_hash` and
+`password_salt` are never written from a payload. It does not re-run the
+attendance gate order or the enrolment capacity rules for that path. Writes where
+that matters are on the registry instead: `attendance.record`,
+`admin.lecturerCreate`, `admin.studentResetPin`, enrolment decisions and session
+control. The API is exercised by `server/__tests__/*` (74 tests, `npm run
+verify`) and by direct HTTP calls.
 
 ### Follow-ups flagged during the build
 
@@ -77,22 +85,28 @@ app a user opens.
 
 ## Known limitations while deferred
 
-1. **No cross-device sync.** Two browsers do not share state. A lecturer's
-   live table only updates on the device that made the change. *Within one
-   browser* tabs of the same origin do stay in sync: `StoreProvider` listens
-   for the native `storage` event and reloads the store, so a check-in
-   written in a student tab appears in the lecturer tab without a refresh.
-   That is a convenience for demo/review, not a replacement for fan-out —
-   the listener only fires in *other* tabs of the same profile.
-2. **Client-side RBAC is advisory.** Anyone with the dev tools can read the
-   store. Never deploy this build with real personal data.
+1. **No live push.** Two browsers now share one PostgreSQL database, but a
+   screen only sees another user's change after a reload: there is no
+   WebSocket/SSE fan-out, and `StoreProvider` no longer listens for the
+   `storage` event (nothing is stored in the browser any more).
+2. **The commit path is not a security boundary for business rules.** A
+   tampered client can still write rows its role is allowed to write — for
+   example a student could insert a check-in stage the UI would not produce.
+   The guarantees on that path are identity, table scope, row ownership for
+   attendance rows, credential integrity and schema shape. Anything that must
+   be authoritative belongs on `/api/rpc/:method`.
 3. **Biometric comparison runs on the client.** A tampered client could
    claim anything — the service-layer authority is a design stand-in, not a
    security boundary, until the API exists.
 4. **Reset/export/import operate on the whole local store** — fine for demo
    data, unacceptable for production records.
-5. **Institution identity is entered at runtime** and lives in the local
-   store; there is no server-side tenancy.
+5. **Institution identity is entered at runtime** and is one shared settings
+   row; there is no server-side tenancy.
+6. **A signed-out visitor reads `GET /api/public/state`, not the whole state.**
+   It carries settings, the timetable, lecturer names and live invitation links —
+   no roster, no staff accounts, no attendance history, no audit trail. The full
+   state needs a session, and an invitation link is verified on the server
+   (`POST /api/enrolments/join`), so the roster is never published.
 
 ## Quality gates in this build
 

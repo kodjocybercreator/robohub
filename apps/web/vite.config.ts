@@ -55,6 +55,18 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    /*
+     * Send `/api/*` to the backend instead of the SPA. On a developer machine
+     * that is the local server from `npm run api:dev`; under `docker compose`
+     * `API_PROXY_TARGET=http://api:8787` points at the API container. Same
+     * origin, so the session cookie works without CORS.
+     */
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8787',
+        changeOrigin: false,
+      },
+    },
   },
   test: {
     /*

@@ -85,9 +85,8 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
 /**
  * Attach `req.auth` when a session exists, but never reject.
  *
- * For read paths that are public yet richer when signed in (e.g. `GET /api/state`
- * can stay open until the client is fully cut over), and for handlers that must
- * answer differently for an anonymous caller without 401-ing them.
+ * For a read path that is public yet richer when signed in, and for handlers
+ * that must answer differently for an anonymous caller without 401-ing them.
  */
 export const attachAuth: RequestHandler = async (req, res, next) => {
   try {

@@ -16,10 +16,10 @@ import { Logo } from '@/components/ui/Logo'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Field, Input } from '@/components/ui/Form'
+import { rpc } from '@/lib/api'
 import { useStore } from '@/store/StoreProvider'
 import { useToast } from '@/components/ui/Toast'
 import {
-  recordAttendance,
   runVerification,
   type BleProbe,
   type VerificationCheck,
@@ -71,7 +71,7 @@ type Phase = 'identity' | 'bluetooth' | 'face' | 'confirm' | 'success' | 'failed
 
 export default function AttendPage() {
   const { token = '' } = useParams()
-  const { db, update } = useStore()
+  const { db, update, refresh } = useStore()
   const toast = useToast()
 
   const [session, setSession] = useState<AttendanceSession | null>(null)
@@ -404,18 +404,18 @@ export default function AttendPage() {
     if (!readyToConfirm || !outcome) return
     setBusy(true)
     try {
-      const created = await update((d) =>
-        recordAttendance(
-          d,
-          { token, universityId, ble, pin },
-          // The audit row must name the student, not the session.
-          {
-            id: outcome.studentId ?? student?.id ?? 'guest',
-            role: 'student',
-            name: student?.fullName ?? 'Student check-in',
-          },
-        ),
-      )
+      /*
+       * Recorded by the server. It verifies the PIN against the stored verifier,
+       * re-runs every gate on its own state and stamps the record with its clock;
+       * this browser no longer holds a PIN hash at all.
+       */
+      const created = await rpc<AttendanceRecord>('attendance.record', {
+        token,
+        universityId,
+        ble,
+        ...(pin ? { pin } : {}),
+      })
+      await refresh()
       setRecord(created)
       setPhase('success')
     } catch (err) {

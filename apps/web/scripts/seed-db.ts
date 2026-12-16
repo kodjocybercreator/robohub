@@ -13,7 +13,7 @@
  * The connection string comes from `DATABASE_URL` or the gitignored
  * `.env.local`; this file never contains a secret and never guesses one.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import type { Database } from '@/store/db'
 import { buildSeed } from '@/store/seed'
 import { closePool, query, withTransaction } from '../server/db'
@@ -21,7 +21,20 @@ import { COLLECTIONS, SPECS } from '../server/store/schema'
 import { hydrate, lockState, persistChanges, type ChangeCounts } from '../server/store/state'
 
 /** `apps/web/scripts/` → `apps/db/migrations/`. */
-const MIGRATION_FILE = new URL('../../db/migrations/0001_init.sql', import.meta.url)
+const MIGRATIONS_DIR = new URL('../../db/migrations/', import.meta.url)
+
+/** `0002_auth_sessions.sql` → 2; anything else is not a migration. */
+function migrationVersion(file: string): number | null {
+  const match = /^(\d+)_[\w-]+\.sql$/.exec(file)
+  return match ? Number(match[1]) : null
+}
+
+function migrationFiles(): { file: string; version: number }[] {
+  return readdirSync(MIGRATIONS_DIR)
+    .map((file) => ({ file, version: migrationVersion(file) }))
+    .filter((entry): entry is { file: string; version: number } => entry.version !== null)
+    .sort((a, b) => a.version - b.version)
+}
 
 /**
  * Mirror of the test loader: `DATABASE_URL` from the process, else the one
@@ -82,12 +95,36 @@ async function ensureSchema(): Promise<void> {
   }
 
   console.log('[seed] schema missing — applying migrations/0001_init.sql')
-  const sql = readFileSync(MIGRATION_FILE, 'utf8')
+  const sql = readFileSync(new URL('0001_init.sql', MIGRATIONS_DIR), 'utf8')
   // One transaction for the whole file: a failed statement rolls the lot back.
   // `0001_init.sql` has no BEGIN/COMMIT of its own, so the wrapper owns it.
   await withTransaction(async (client) => {
     await client.query(sql)
   })
+}
+
+/**
+ * Apply every migration that `schema_migrations` does not record yet.
+ *
+ * The base schema check above only guarantees `0001_init`; later migrations
+ * (for example `0002_auth_sessions.sql`, which adds the sign-in table the API
+ * needs) must also run, or the API can hydrate state but cannot sign anyone in.
+ * Each file records itself in `schema_migrations`, and an applied migration is
+ * never re-run — the same rule the repository README states.
+ */
+async function applyPendingMigrations(): Promise<void> {
+  const rows = await query('SELECT version FROM schema_migrations')
+  const applied = new Set(rows.map((row) => Number(row.version)))
+
+  for (const { file, version } of migrationFiles()) {
+    if (applied.has(version)) continue
+    console.log(`[seed] applying migrations/${file}`)
+    const sql = readFileSync(new URL(file, MIGRATIONS_DIR), 'utf8')
+    // One transaction per file, so a failed statement leaves no half-migration.
+    await withTransaction(async (client) => {
+      await client.query(sql)
+    })
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -156,6 +193,7 @@ async function main(): Promise<void> {
   }
 
   await ensureSchema()
+  await applyPendingMigrations()
 
   const force = process.argv.includes('--force')
 

@@ -378,11 +378,11 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
                         onClick={() => {
                           if (
                             window.confirm(
-                              'Reset all demo data to the original sample dataset? This cannot be undone.',
+                              'Reload the data from the server? You get the latest saved data. Nothing is deleted.',
                             )
                           ) {
                             resetData()
-                            toast.info('Demo data restored', 'The sample dataset has been reloaded.')
+                            toast.info('Data reloaded', 'The latest data has been read from the server.')
                           }
                         }}
                         className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-cream-light"
@@ -391,7 +391,7 @@ export function AppShell({ nav, heading, subheading, actions, children, roleLabe
                           <path d="M3 12a9 9 0 1 0 3-6.7" strokeLinecap="round" />
                           <path d="M3 4v5h5" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
-                        Reset demo data
+                        Reload data
                       </button>
                       <button
                         type="button"

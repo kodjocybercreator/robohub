@@ -1,11 +1,19 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { createSecret, isCurrentHash, verifySecret } from './credentials'
-import { normaliseIndexNumber } from '@/data/roster'
+import { ApiError, getJson, postJson } from '@/lib/api'
 import { can as canDo, type Permission } from './permissions'
 import { useStore } from './StoreProvider'
 import type { Lecturer, Role, Student, User } from './types'
 
+/**
+ * The signed-in identity, decided by the server.
+ *
+ * Sign-in posts to `/api/auth/*`, which verifies the verifier in PostgreSQL and
+ * sets an `HttpOnly` session cookie. This module never sees a credential: no
+ * password, no PIN, and no hash ever reaches the browser. The cookie is invisible
+ * to JavaScript, so the identity is re-read from `GET /api/auth/me` on every page
+ * load instead of being cached in `sessionStorage`.
+ */
 export interface AuthSession {
   userId: string
   role: Role
@@ -17,174 +25,140 @@ export interface AuthSession {
 
 interface AuthValue {
   session: AuthSession | null
-  signInStaff: (email: string, password: string) => Promise<void>
-  signInStudent: (universityId: string, pin: string) => Promise<void>
-  activateStudent: (universityId: string, fullName: string, pin: string) => Promise<void>
+  /** Resolves to the new session, so a caller can route by role without the store. */
+  signInStaff: (email: string, password: string) => Promise<AuthSession | null>
+  signInStudent: (universityId: string, pin: string) => Promise<AuthSession | null>
+  activateStudent: (
+    universityId: string,
+    fullName: string,
+    pin: string,
+  ) => Promise<AuthSession | null>
+  /** Verify the old credential and replace it — on the server, never here. */
+  changeCredential: (current: string, next: string) => Promise<void>
   signOut: () => void
   can: (permission: Permission) => boolean
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
-const SESSION_KEY = 'robohub.attendance.session'
 
 export class AuthError extends Error {}
 
-function readStoredSession(): AuthSession | null {
+/** Re-word any failure into the copy a sign-in form shows. */
+function authError(error: unknown, fallback: string): AuthError {
+  if (error instanceof ApiError || error instanceof Error) return new AuthError(error.message)
+  return new AuthError(fallback)
+}
+
+async function currentSession(): Promise<AuthSession | null> {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY)
-    return raw ? (JSON.parse(raw) as AuthSession) : null
-  } catch {
-    return null
+    const data = await getJson<{ session: AuthSession }>('/api/auth/me')
+    return data.session
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
   }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { db, update } = useStore()
-  const [session, setSession] = useState<AuthSession | null>(readStoredSession)
+  const [session, setSession] = useState<AuthSession | null>(null)
+  const [ready, setReady] = useState(false)
+  // The signed-out pages read the public state; a session swaps in the full one.
+  const { refresh } = useStore()
 
-  const persist = useCallback((next: AuthSession | null) => {
-    if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next))
-    else sessionStorage.removeItem(SESSION_KEY)
-    setSession(next)
+  /*
+   * The cookie outlives the tab (12 h, renewed on use), so the session is
+   * resolved once per page load. Nothing is rendered until it is known — a
+   * protected route must not flash "signed out" while the request is in flight.
+   */
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const next = await currentSession()
+        if (!cancelled) setSession(next)
+      } catch {
+        if (!cancelled) setSession(null)
+      } finally {
+        if (!cancelled) setReady(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
+
+  /** Load the full state now that a session exists. Never fails the sign-in. */
+  const adopt = useCallback(
+    async (next: AuthSession | null) => {
+      setSession(next)
+      if (next) await refresh().catch(() => undefined)
+    },
+    [refresh],
+  )
 
   const signInStaff = useCallback(
     async (email: string, password: string) => {
-      const user = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
-      const genericError = new AuthError('Those details do not match an active account.')
-
-      if (!user || user.status !== 'active') throw genericError
-      if (!(await verifySecret(password, user.passwordSalt, user.passwordHash))) {
-        throw genericError
+      try {
+        await postJson('/api/auth/login', { email, password })
+        const next = await currentSession()
+        await adopt(next)
+        return next
+      } catch (error) {
+        throw authError(error, 'Sign in failed.')
       }
-
-      /*
-       * Credentials created before v3 were digested with one shared salt.
-       * A successful sign-in is the only moment the clear text is available,
-       * so that is when they are re-hashed with a per-account salt.
-       */
-      const upgrade = isCurrentHash(user.passwordHash) ? null : await createSecret(password)
-
-      let lecturerId: string | undefined
-      if (user.role === 'lecturer' || user.role === 'super_admin' || user.role === 'admin') {
-        lecturerId = db.lecturers.find((l) => l.userId === user.id)?.id
-      }
-
-      update((draft) => {
-        const target = draft.users.find((u) => u.id === user.id)
-        if (!target) return
-        target.lastLoginAt = new Date().toISOString()
-        if (upgrade) {
-          target.passwordHash = upgrade.hash
-          target.passwordSalt = upgrade.salt
-        }
-      })
-
-      persist({
-        userId: user.id,
-        role: user.role,
-        displayName: user.displayName,
-        email: user.email,
-        lecturerId,
-      })
     },
-    [db, update, persist],
+    [adopt],
   )
 
   const signInStudent = useCallback(
     async (universityId: string, pin: string) => {
-      const id = normaliseIndexNumber(universityId)
-      const student = db.students.find(
-        (s) => normaliseIndexNumber(s.universityId) === id,
-      )
-      const genericError = new AuthError('Index number or PIN is incorrect.')
-
-      if (!student || !student.pinSet || student.status !== 'active') throw genericError
-      if (!(await verifySecret(pin.trim(), student.pinSalt, student.pinHash))) {
-        throw genericError
+      try {
+        await postJson('/api/auth/student-login', { universityId, pin })
+        const next = await currentSession()
+        await adopt(next)
+        return next
+      } catch (error) {
+        throw authError(error, 'Sign in failed.')
       }
-
-      persist({
-        userId: student.userId ?? student.id,
-        role: 'student',
-        displayName: student.fullName,
-        email: student.universityEmail,
-        studentId: student.id,
-      })
     },
-    [db, persist],
+    [adopt],
   )
 
   /**
-   * First-time activation. The student must already exist in the university
-   * student record — a typed ID alone never creates an identity here.
+   * First-time activation. The student must already be on the roster and the
+   * typed name must match it; the server hashes the PIN and creates the account.
    */
   const activateStudent = useCallback(
     async (universityId: string, fullName: string, pin: string) => {
-      const id = normaliseIndexNumber(universityId)
-      const student = db.students.find(
-        (s) => normaliseIndexNumber(s.universityId) === id,
-      )
-
-      if (!student) {
-        throw new AuthError('We could not find that index number. Contact your lecturer.')
+      try {
+        await postJson('/api/auth/activate', { universityId, fullName, pin })
+        const next = await currentSession()
+        await adopt(next)
+        return next
+      } catch (error) {
+        throw authError(error, 'Activation failed.')
       }
-      if (student.pinSet) {
-        throw new AuthError('This ID already has an account. Please sign in instead.')
-      }
-      if (pin.length < 4) throw new AuthError('Choose a PIN of at least 4 digits.')
-
-      const normalisedName = fullName.trim().toLowerCase()
-      if (normalisedName !== student.fullName.toLowerCase()) {
-        throw new AuthError('The full name does not match the university record.')
-      }
-
-      const userId = `usr_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
-      // One verifier per account, never a shared salt.
-      const verifier = await createSecret(pin.trim())
-
-      update((draft) => {
-        const target = draft.students.find((s) => s.id === student.id)
-        if (!target) return
-        target.pinSet = true
-        target.pinHash = verifier.hash
-        target.pinSalt = verifier.salt
-        target.userId = userId
-        draft.users.push({
-          id: userId,
-          email: student.universityEmail,
-          passwordHash: verifier.hash,
-          passwordSalt: verifier.salt,
-          role: 'student' as Role,
-          status: 'active',
-          displayName: student.fullName,
-          createdAt: new Date().toISOString(),
-        })
-        draft.audit.unshift({
-          id: `aud_${crypto.randomUUID().slice(0, 12)}`,
-          actorId: userId,
-          actorRole: 'student',
-          actorName: student.fullName,
-          action: 'student.activate',
-          entity: 'student',
-          entityId: student.id,
-          detail: `Activated account for ${student.universityId}`,
-          createdAt: new Date().toISOString(),
-        })
-      })
-
-      persist({
-        userId,
-        role: 'student',
-        displayName: student.fullName,
-        email: student.universityEmail,
-        studentId: student.id,
-      })
     },
-    [db, update, persist],
+    [adopt],
   )
 
-  const signOut = useCallback(() => persist(null), [persist])
+  const changeCredential = useCallback(async (current: string, next: string) => {
+    try {
+      await postJson('/api/auth/password', { current, next })
+    } catch (error) {
+      throw authError(error, 'Could not update your credential.')
+    }
+  }, [])
+
+  const signOut = useCallback(() => {
+    setSession(null)
+    // The server call is best-effort: the local session is gone either way, and
+    // the row expires on its own if the request never lands. The store drops
+    // back to the public state, so no signed-out screen keeps the old data.
+    void postJson('/api/auth/logout')
+      .catch(() => undefined)
+      .then(() => refresh().catch(() => undefined))
+  }, [refresh])
 
   const can = useCallback(
     (permission: Permission) => canDo(session?.role, permission),
@@ -192,9 +166,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AuthValue>(
-    () => ({ session, signInStaff, signInStudent, activateStudent, signOut, can }),
-    [session, signInStaff, signInStudent, activateStudent, signOut, can],
+    () => ({ session, signInStaff, signInStudent, activateStudent, changeCredential, signOut, can }),
+    [session, signInStaff, signInStudent, activateStudent, changeCredential, signOut, can],
   )
+
+  if (!ready) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-cream-light">
+        <div className="flex flex-col items-center gap-4">
+          <div className="size-10 animate-spin rounded-full border-2 border-line border-t-brand" />
+          <p className="text-sm text-muted">Checking your session…</p>
+        </div>
+      </main>
+    )
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

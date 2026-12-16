@@ -372,23 +372,35 @@ describe.skipIf(!hasDatabase)('HTTP api', () => {
   )
 
   it(
-    'serves /api/state redacted, with no-store caching',
+    'refuses the full state without a session',
     async () => {
       const origin = await start()
       const response = await fetch(`${origin}/api/state`)
+      expect(response.status).toBe(401)
+      expect(response.headers.get('content-type')).toContain('application/json')
+    },
+    DB_TIMEOUT,
+  )
+
+  it(
+    'serves /api/public/state to a signed-out visitor, without people',
+    async () => {
+      const origin = await start()
+      const response = await fetch(`${origin}/api/public/state`)
       expect(response.status).toBe(200)
       expect(response.headers.get('cache-control')).toBe('no-store')
       const body = (await response.json()) as {
         version: number
-        users: Array<{ passwordHash: string }>
-        students: Array<Record<string, unknown>>
-        biometricTemplates: Array<{ payload: string }>
+        students: unknown[]
+        users: unknown[]
+        sections: unknown[]
+        invitations: Array<{ isActive: boolean }>
       }
       expect(body.version).toBe(STORAGE_VERSION)
-      expect(body.users.length).toBeGreaterThan(0)
-      expect(body.users.every((user) => user.passwordHash === '')).toBe(true)
-      expect(body.students.some((student) => 'pinHash' in student)).toBe(false)
-      expect(body.biometricTemplates.every((template) => template.payload === '')).toBe(true)
+      expect(body.students).toEqual([])
+      expect(body.users).toEqual([])
+      expect(body.sections.length).toBeGreaterThan(0)
+      expect(body.invitations.every((invitation) => invitation.isActive)).toBe(true)
     },
     DB_TIMEOUT,
   )

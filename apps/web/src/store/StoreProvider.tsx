@@ -1,9 +1,24 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { buildSeed } from './seed'
-import { STORAGE_KEY, clearDatabase, loadDatabase, saveDatabase, type Database } from './db'
-import { purgeExpiredAttempts } from '@/services/biometrics'
+import type { Database } from './db'
+import { ApiError, commitChanges, diffState, fetchState, fetchPublicState } from '@/lib/api'
 
+/**
+ * The application state, now held by the API.
+ *
+ * The provider reads the whole state once from `GET /api/state`, hands it to the
+ * screens, and after each edit sends only the rows that changed to
+ * `POST /api/state/commit`. Screens keep the same synchronous `update(recipe)`
+ * contract they had against `localStorage` — the recipe runs on a clone, the
+ * result is applied immediately, and the write is queued behind the previous one
+ * so two quick edits cannot overtake each other.
+ *
+ * Honest status: the view is optimistic. A commit the server refuses leaves the
+ * screen ahead of the database until the reload below corrects it, and the
+ * refusal is logged rather than shown. The business rules for an edit still run
+ * in this browser; the server decides who may write which table
+ * (`server/store/commit.ts`) and owns every credential.
+ */
 interface StoreValue {
   db: Database
   ready: boolean
@@ -11,138 +26,151 @@ interface StoreValue {
    * Apply a change to a cloned draft, persist it and return whatever the
    * recipe returns — so callers can report generated IDs, tokens, errors.
    *
-   * Recipes may be async (they hash passwords); `await update(...)` then
-   * persists only once the recipe has settled.
+   * Recipes may be async (they read templates or hash nothing themselves);
+   * `await update(...)` then persists once the recipe has settled.
    */
   update: <T>(recipe: (draft: Database) => T) => T
-  /** Restore the installation's original dataset. */
+  /**
+   * Re-read the server's state.
+   *
+   * Needed after a call that ran on the server (`POST /api/rpc/:method`): the
+   * server wrote rows this browser never saw, so the view is refreshed from it.
+   */
+  refresh: () => Promise<void>
+  /** Same reload, for the buttons that used to restore the demo dataset. */
   resetData: () => void
 }
 
 const StoreContext = createContext<StoreValue | null>(null)
 
+function BootScreen({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-cream-light px-6">
+      <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+        {onRetry ? (
+          <>
+            <p className="text-sm text-muted">{message}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-deep"
+            >
+              Try again
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="size-10 animate-spin rounded-full border-2 border-line border-t-brand" />
+            <p className="text-sm text-muted">{message}</p>
+          </>
+        )}
+      </div>
+    </main>
+  )
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<Database | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const dbRef = useRef<Database | null>(null)
+  /** Writes queue here: one commit is in flight at a time, in call order. */
+  const queue = useRef<Promise<void>>(Promise.resolve())
+
+  /**
+   * Read the state this page is allowed to have.
+   *
+   * A session gets the whole application; a signed-out visitor gets the public
+   * part (classes, settings, live invitation links — no people, no history).
+   * The session can change under us (sign-in, sign-out), which is why this is
+   * callable at any time as `refresh()`.
+   */
+  const load = useCallback(async () => {
+    let next: Database
+    try {
+      next = await fetchState()
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error
+      next = await fetchPublicState()
+    }
+    dbRef.current = next
+    setDb(next)
+    setError('')
+  }, [])
 
   useEffect(() => {
     let cancelled = false
-    void (async () => {
-      const existing = await loadDatabase()
-      let next = existing ?? (await buildSeed())
-      /*
-       * Biometric retention is a policy, not a button. The administrator's
-       * "Run retention purge" action stays available, but the schedule is
-       * enforced here on every hydrate so expired attempt-audit rows cannot
-       * simply accumulate because nobody pressed it.
-       *
-       * docs/BIOMETRICS.md §5 — retention must run server-side too.
-       */
-      const removed = purgeExpiredAttempts(next, {
-        id: 'system',
-        role: 'super_admin',
-        name: 'Retention policy',
-      })
-      if (removed > 0) saveDatabase(next)
-
-      if (!cancelled) {
-        if (!existing) saveDatabase(next)
-        dbRef.current = next
-        setDb(next)
-      }
-    })()
+    void load().catch((err: unknown) => {
+      if (cancelled) return
+      setError(err instanceof Error ? err.message : 'Could not load the ROBOHUB data.')
+    })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt, load])
 
-  /*
-   * Cross-tab synchronisation.
-   *
-   * Two tabs on this origin (a lecturer approving an assisted check, the
-   * student waiting on it) each keep their own in-memory copy of the store.
-   * When another tab persists a change the browser fires a `storage` event
-   * here — and never in the tab that wrote — so reloading from storage can
-   * never loop back on itself. Re-reading re-renders every subscriber: the
-   * student's "Waiting for your lecturer" screen advances the moment the
-   * lecturer approves, and the live table picks up new check-ins without a
-   * manual reload.
-   *
-   * Known limit of this front-end-only build: writes that are in flight
-   * while an event lands can briefly race. A real backend replaces this with
-   * server push (see docs/BACKEND-DEFERRAL.md).
-   */
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.storageArea && event.storageArea !== window.localStorage) return
-      // `key === null` means storage.clear(); treat both as "store changed".
-      if (event.key !== null && event.key !== STORAGE_KEY) return
-      void loadDatabase().then((next) => {
-        // Cleared by a write still in flight — keep the current view.
-        if (!next) return
-        dbRef.current = next
-        setDb(next)
-      })
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  const update = useCallback(
+    <T,>(recipe: (draft: Database) => T): T => {
+      const current = dbRef.current
+      if (!current) throw new Error('Store is not ready yet')
 
-  const update = useCallback(<T,>(recipe: (draft: Database) => T): T => {
-    const current = dbRef.current
-    if (!current) throw new Error('Store is not ready yet')
+      const draft = structuredClone(current)
+      const result = recipe(draft)
 
-    const draft = structuredClone(current)
-    const result = recipe(draft)
+      const commit = (): void => {
+        // Show the change now; the server is told right after, in order.
+        dbRef.current = draft
+        setDb(draft)
 
-    const commit = () => {
-      dbRef.current = draft
-      saveDatabase(draft)
-      setDb(draft)
-    }
+        const changes = diffState(current, draft)
+        if (Object.keys(changes).length === 0) return
 
-    /*
-     * Some services are async — password hashing happens inside them. The
-     * draft is only persisted once that work settles, so a rejected action
-     * never writes a half-finished change. Callers `await update(...)`.
-     */
-    if (result instanceof Promise) {
-      return result.then((value) => {
-        commit()
-        return value
-      }) as T
-    }
+        queue.current = queue.current
+          .then(() => commitChanges(changes))
+          .then(() => undefined)
+          .catch((err: unknown) => {
+            console.error('[robohub] the server refused this change', err)
+            // The screen is ahead of the database — read the truth back.
+            return load().catch(() => undefined)
+          })
+      }
 
-    commit()
-    return result
-  }, [])
+      /*
+       * Some services return a promise (they read a stored template). The draft
+       * is only sent once that work settles, so a rejected action never writes a
+       * half-finished change. Callers `await update(...)`.
+       */
+      if (result instanceof Promise) {
+        return result.then((value) => {
+          commit()
+          return value
+        }) as T
+      }
+
+      commit()
+      return result
+    },
+    [load],
+  )
 
   const resetData = useCallback(() => {
-    void (async () => {
-      clearDatabase()
-      const fresh = await buildSeed()
-      saveDatabase(fresh)
-      dbRef.current = fresh
-      setDb(fresh)
-    })()
-  }, [])
+    void load().catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Could not reload the ROBOHUB data.')
+    })
+  }, [load])
 
   const value = useMemo<StoreValue | null>(
-    () => (db ? { db, ready: true, update, resetData } : null),
-    [db, update, resetData],
+    () => (db ? { db, ready: true, update, refresh: load, resetData } : null),
+    [db, update, load, resetData],
   )
 
   if (!value) {
-    // Boot screen is the whole document until the store hydrates, so it is a
-    // <main> landmark — otherwise automated audits (and screen readers) see a
-    // page with no main while this is on screen.
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-cream-light">
-        <div className="flex flex-col items-center gap-4">
-          <div className="size-10 animate-spin rounded-full border-2 border-line border-t-brand" />
-          <p className="text-sm text-muted">Preparing ROBOHUB Attendance…</p>
-        </div>
-      </main>
+    // Boot screens are the whole document, so they are <main> landmarks —
+    // otherwise automated audits (and screen readers) see no main landmark.
+    return error ? (
+      <BootScreen message={error} onRetry={() => setAttempt((n) => n + 1)} />
+    ) : (
+      <BootScreen message="Preparing ROBOHUB Attendance…" />
     )
   }
 
